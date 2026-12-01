@@ -269,8 +269,31 @@ export interface CancelResponse {
   message: string;
 }
 
-export type PaymentMethod = "CARD" | "UPI" | "WALLET";
+export type PaymentMethod = "CARD" | "UPI" | "WALLET" | "RAZORPAY";
 export type PaymentOutcome = "SUCCESS" | "FAILURE";
+
+/* ---- Razorpay ---- */
+
+/** GET /api/payments/config — decides Razorpay vs the demo gateway. */
+export interface PaymentConfigDto {
+  razorpayConfigured: boolean;
+  razorpayKeyId: string | null;
+}
+
+/** POST /api/bookings/{ref}/razorpay-order — server-priced order for Checkout. */
+export interface RazorpayOrderDto {
+  orderId: string;
+  amountPaise: number;
+  currency: string;
+  keyId: string;
+}
+
+/** The fields checkout.razorpay.com hands back to the handler. */
+export interface RazorpayHandlerResponse {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
 
 /* ---- WebSocket seat events ---- */
 

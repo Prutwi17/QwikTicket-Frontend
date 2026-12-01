@@ -3,12 +3,14 @@ import { Link, useParams } from "react-router-dom";
 import PriceBreakdown from "../components/PriceBreakdown";
 import { api, statusOf } from "../lib/api";
 import { formatCountdown, formatDateTime, formatINR } from "../lib/format";
+import { fetchPaymentConfig, openRazorpayCheckout } from "../lib/razorpay";
 import { toast } from "../lib/toastBus";
 import type {
   BookingDetailDto,
   CancellationQuoteDto,
   CancelResponse,
   PaymentMethod,
+  RazorpayOrderDto,
 } from "../types/api";
 
 const STATUS_BADGE: Record<string, string> = {
@@ -65,9 +67,36 @@ export default function BookingConfirmation() {
     if (!booking || paying) return;
     setPaying(true);
     try {
+      /* Prefer the live gateway when the server has Razorpay keys. */
+      let payload: Record<string, unknown> = { method, outcome: "SUCCESS" };
+      const config = await fetchPaymentConfig().catch(() => null);
+      if (config?.razorpayConfigured) {
+        const { data: order } = await api.post<RazorpayOrderDto>(
+          `/api/bookings/${booking.bookingRef}/razorpay-order`,
+        );
+        const handler = await openRazorpayCheckout({
+          keyId: order.keyId,
+          orderId: order.orderId,
+          amountPaise: order.amountPaise,
+          currency: order.currency,
+          name: "QwikTicket",
+          description: `${booking.seatsCount} seat(s) · ${booking.movieTitle}`,
+        });
+        if (!handler) {
+          toast.info("Payment cancelled. Your seats are still held.", "Checkout");
+          return;
+        }
+        payload = {
+          method: "RAZORPAY",
+          razorpayOrderId: handler.razorpay_order_id,
+          razorpayPaymentId: handler.razorpay_payment_id,
+          razorpaySignature: handler.razorpay_signature,
+        };
+      }
+
       const { data } = await api.post<BookingDetailDto>(
         `/api/bookings/${booking.bookingRef}/pay`,
-        { method, outcome: "SUCCESS" },
+        payload,
       );
       setBooking(data);
       if (data.status === "CONFIRMED") {
@@ -185,6 +214,12 @@ export default function BookingConfirmation() {
             <h2>Your tickets</h2>
             <span className="small faint">Show this QR at the gate</span>
           </div>
+          <p className="note" style={{ marginBottom: "1rem" }}>
+            Each seat gets its own QR code — it's your e-ticket. The cinema staff
+            scan it at entry to verify the booking and the seat; the alphanumeric
+            code below is the same ticket's human-readable fallback if the scanner
+            is unavailable. No printing needed.
+          </p>
           <div className="ticket-grid">
             {booking.tickets.map((ticket) => (
               <div className="ticket" key={ticket.ticketCode}>

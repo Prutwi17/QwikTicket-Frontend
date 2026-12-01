@@ -10,6 +10,19 @@ function initials(name: string): string {
     .join("");
 }
 
+/** QwikTicket mark: a ticket stub with a lightning-bolt cut-out. */
+function BrandMark() {
+  return (
+    <svg className="brand-icon" viewBox="0 0 32 32" aria-hidden="true">
+      <path
+        d="M5 10.5h22a2 2 0 0 1 2 2v1.6a2.4 2.4 0 0 0 0 4.8v1.6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.6a2.4 2.4 0 0 0 0-4.8v-1.6a2 2 0 0 1 2-2z"
+        fill="currentColor"
+      />
+      <path d="M17.6 12.4 11 18.4h3.6l-1.2 4.4 6.8-6.6h-3.8z" fill="var(--bg, #0d0e11)" />
+    </svg>
+  );
+}
+
 export default function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -27,7 +40,7 @@ export default function Layout() {
       <header className="app-header">
         <div className="container">
           <Link to="/" className="brand" aria-label="QwikTicket home">
-            <span className="brand-mark">Q</span>
+            <BrandMark />
             Qwik<span>Ticket</span>
           </Link>
 

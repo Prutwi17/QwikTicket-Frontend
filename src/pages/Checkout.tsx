@@ -4,14 +4,20 @@ import PriceBreakdown from "../components/PriceBreakdown";
 import { useSeatLock } from "../context/SeatLockContext";
 import { api, statusOf } from "../lib/api";
 import { formatCountdown, formatINR, uuid } from "../lib/format";
+import {
+  fetchPaymentConfig,
+  openRazorpayCheckout,
+} from "../lib/razorpay";
 import { toast } from "../lib/toastBus";
 import type {
   BookingDetailDto,
   PaymentMethod,
   QuoteResponse,
+  RazorpayOrderDto,
 } from "../types/api";
 
-const METHODS: { key: PaymentMethod; label: string; hint: string }[] = [
+/** Shown only when Razorpay keys are not configured on the server. */
+const DEMO_METHODS: { key: PaymentMethod; label: string; hint: string }[] = [
   { key: "CARD", label: "Card", hint: "Credit / debit card" },
   { key: "UPI", label: "UPI", hint: "Any UPI app" },
   { key: "WALLET", label: "Wallet", hint: "QwikTicket balance" },
@@ -25,6 +31,7 @@ export default function Checkout() {
 
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [quoting, setQuoting] = useState(true);
+  const [razorpayOn, setRazorpayOn] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>("UPI");
   const [simulateFailure, setSimulateFailure] = useState(false);
   const [paying, setPaying] = useState(false);
@@ -46,6 +53,24 @@ export default function Checkout() {
       navigate(`/shows/${showId}/seats`, { replace: true });
     }
   }, [hold, showId, navigate]);
+
+  /* Which gateway this server can actually talk to. */
+  useEffect(() => {
+    let cancelled = false;
+    fetchPaymentConfig()
+      .then((config) => {
+        if (!cancelled) {
+          setRazorpayOn(config.razorpayConfigured);
+          if (config.razorpayConfigured) setMethod("RAZORPAY");
+        }
+      })
+      .catch(() => {
+        /* demo gateway is the safe default */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   /* Exact price for the held seats. */
   useEffect(() => {
@@ -86,9 +111,41 @@ export default function Checkout() {
         { headers: { "Idempotency-Key": idempotencyKey.current } },
       );
 
+      let payload: Record<string, unknown>;
+      if (method === "RAZORPAY") {
+        /* 1) server prices and creates the Razorpay order */
+        const { data: order } = await api.post<RazorpayOrderDto>(
+          `/api/bookings/${booking.bookingRef}/razorpay-order`,
+        );
+        /* 2) customer pays inside Razorpay Checkout */
+        const handler = await openRazorpayCheckout({
+          keyId: order.keyId,
+          orderId: order.orderId,
+          amountPaise: order.amountPaise,
+          currency: order.currency,
+          name: "QwikTicket",
+          description: `${booking.seatsCount} seat(s) · ${booking.movieTitle}`,
+          prefill: {},
+        });
+        if (!handler) {
+          /* modal dismissed — booking stays PENDING_PAYMENT, hold stays live */
+          toast.info("Payment cancelled. Your seats are still held.", "Checkout");
+          return;
+        }
+        /* 3) server verifies the signature before confirming */
+        payload = {
+          method: "RAZORPAY",
+          razorpayOrderId: handler.razorpay_order_id,
+          razorpayPaymentId: handler.razorpay_payment_id,
+          razorpaySignature: handler.razorpay_signature,
+        };
+      } else {
+        payload = { method, outcome: simulateFailure ? "FAILURE" : "SUCCESS" };
+      }
+
       const { data: confirmed } = await api.post<BookingDetailDto>(
         `/api/bookings/${booking.bookingRef}/pay`,
-        { method, outcome: simulateFailure ? "FAILURE" : "SUCCESS" },
+        payload,
       );
 
       if (confirmed.status === "CONFIRMED") {
@@ -100,7 +157,7 @@ export default function Checkout() {
       }
 
       // Payment deliberately failed — the booking stays PENDING_PAYMENT and the
-      // hold is still live, so the user can just try another method.
+      // hold is still live, so the user can just try again.
       toast.error("Payment was declined. Try again or pick another method.", "Payment failed");
       setSimulateFailure(false);
     } catch (err) {
@@ -141,32 +198,65 @@ export default function Checkout() {
         <div className="panel">
           <div className="panel-head">
             <strong>Payment method</strong>
-            <span className="small faint">Mock gateway — no real money moves</span>
+            <span className="small faint">
+              {razorpayOn
+                ? "Secured by Razorpay · UPI, cards, netbanking"
+                : "Demo gateway — no real money moves"}
+            </span>
           </div>
           <div className="panel-body">
-            <div className="row" style={{ flexWrap: "wrap", gap: "0.6rem" }}>
-              {METHODS.map((m) => (
-                <button
-                  key={m.key}
-                  type="button"
-                  className={`date-chip${method === m.key ? " active" : ""}`}
-                  style={{ minWidth: 120 }}
-                  onClick={() => setMethod(m.key)}
-                >
-                  <div className="dnum" style={{ fontSize: "1rem" }}>{m.label}</div>
-                  <div className="dow">{m.hint}</div>
-                </button>
-              ))}
-            </div>
+            {razorpayOn ? (
+              <>
+                <div className="row" style={{ flexWrap: "wrap", gap: "0.6rem" }}>
+                  <button
+                    type="button"
+                    className="date-chip active"
+                    style={{ minWidth: 200 }}
+                    onClick={() => setMethod("RAZORPAY")}
+                  >
+                    <div className="dnum" style={{ fontSize: "1rem" }}>
+                      Razorpay
+                    </div>
+                    <div className="dow">UPI · Cards · Netbanking</div>
+                  </button>
+                </div>
+                <p className="note" style={{ marginTop: "0.9rem" }}>
+                  You'll complete the payment in the secure Razorpay window, then be
+                  brought straight back here with your QR tickets.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="row" style={{ flexWrap: "wrap", gap: "0.6rem" }}>
+                  {DEMO_METHODS.map((m) => (
+                    <button
+                      key={m.key}
+                      type="button"
+                      className={`date-chip${method === m.key ? " active" : ""}`}
+                      style={{ minWidth: 120 }}
+                      onClick={() => setMethod(m.key)}
+                    >
+                      <div className="dnum" style={{ fontSize: "1rem" }}>{m.label}</div>
+                      <div className="dow">{m.hint}</div>
+                    </button>
+                  ))}
+                </div>
 
-            <label className="checkbox" style={{ marginTop: "1rem" }}>
-              <input
-                type="checkbox"
-                checked={simulateFailure}
-                onChange={(e) => setSimulateFailure(e.target.checked)}
-              />
-              Simulate a declined payment (to test the failure path)
-            </label>
+                <label className="checkbox" style={{ marginTop: "1rem" }}>
+                  <input
+                    type="checkbox"
+                    checked={simulateFailure}
+                    onChange={(e) => setSimulateFailure(e.target.checked)}
+                  />
+                  Simulate a declined payment (to test the failure path)
+                </label>
+                <p className="note" style={{ marginTop: "0.75rem" }}>
+                  Live Razorpay is not configured on this server — set{" "}
+                  <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code>{" "}
+                  to accept real payments.
+                </p>
+              </>
+            )}
           </div>
         </div>
 
@@ -194,7 +284,11 @@ export default function Checkout() {
               disabled={!quote || paying || lock.secondsLeft === 0}
               onClick={() => void pay()}
             >
-              {paying ? "Processing…" : `Pay ${formatINR(quote?.total)}`}
+              {paying
+                ? method === "RAZORPAY"
+                  ? "Opening Razorpay…"
+                  : "Processing…"
+                : `Pay ${formatINR(quote?.total)}`}
             </button>
           }
         />
