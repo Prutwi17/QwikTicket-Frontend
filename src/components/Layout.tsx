@@ -10,28 +10,24 @@ function initials(name: string): string {
     .join("");
 }
 
-/** QwikTicket mark: geometric Q+T monogram with a spark. */
+/** QwikTicket mark: a cinema ticket torn along a lightning bolt. */
 function BrandMark() {
   return (
-    <svg className="brand-icon" viewBox="0 0 32 32" aria-hidden="true">
+    <svg className="brand-icon" viewBox="0 0 64 64" aria-hidden="true">
       <defs>
-        <linearGradient id="qt-grad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="30" y2="30">
+        <linearGradient id="qt-gold" gradientUnits="userSpaceOnUse" x1="8" y1="8" x2="56" y2="56">
           <stop offset="0" stopColor="#ffd75e" />
           <stop offset="0.55" stopColor="#f5b301" />
           <stop offset="1" stopColor="#ff8a00" />
         </linearGradient>
       </defs>
-      <circle cx="10.5" cy="15.5" r="5.5" fill="none" stroke="url(#qt-grad)" strokeWidth="3" />
+      <rect width="64" height="64" rx="14" fill="#0d0e11" />
       <path
-        d="M14.3 19.3 17.6 22.6"
-        fill="none"
-        stroke="url(#qt-grad)"
-        strokeWidth="3"
-        strokeLinecap="round"
+        fill="url(#qt-gold)"
+        fillRule="evenodd"
+        transform="rotate(-10 32 32)"
+        d="M14 17H50A5 5 0 0 1 55 22V42A5 5 0 0 1 50 47H14A5 5 0 0 1 9 42V22A5 5 0 0 1 14 17Z M9 26A6 6 0 0 1 9 38Z M55 26A6 6 0 0 0 55 38Z M33.15 20.5L21.65 34.3H32L30.85 43.5L42.35 29.7H32Z"
       />
-      <path d="M18.8 9.5H27.7" fill="none" stroke="url(#qt-grad)" strokeWidth="3" strokeLinecap="round" />
-      <path d="M23.25 9.9V20.5" fill="none" stroke="url(#qt-grad)" strokeWidth="3" strokeLinecap="round" />
-      <path d="M5.6 24.2 7.7 21.9l-0.7 2.2 2-0.35-2.2 2.5 0.7-2.3z" fill="#ffd75e" />
     </svg>
   );
 }

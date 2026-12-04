@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="QwikTicket">
+  <title>QwikTicket</title>
+  <defs>
+    <linearGradient id="qt-gold" gradientUnits="userSpaceOnUse" x1="8" y1="8" x2="56" y2="56">
+      <stop offset="0" stop-color="#ffd75e" />
+      <stop offset="0.55" stop-color="#f5b301" />
+      <stop offset="1" stop-color="#ff8a00" />
+    </linearGradient>
+  </defs>
+  <!-- QwikTicket mark: a cinema ticket torn along a lightning bolt (transparent background) -->
+  <path fill="url(#qt-gold)" fill-rule="evenodd" transform="rotate(-10 32 32)"
+    d="M14 17H50A5 5 0 0 1 55 22V42A5 5 0 0 1 50 47H14A5 5 0 0 1 9 42V22A5 5 0 0 1 14 17Z M9 26A6 6 0 0 1 9 38Z M55 26A6 6 0 0 0 55 38Z M33.15 20.5L21.65 34.3H32L30.85 43.5L42.35 29.7H32Z" />
+</svg>

@@ -1,18 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="qt" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="29" y2="29">
-      <stop offset="0" stop-color="#ffd75e"/>
-      <stop offset="0.55" stop-color="#f5b301"/>
-      <stop offset="1" stop-color="#ff8a00"/>
+    <linearGradient id="qt-gold" gradientUnits="userSpaceOnUse" x1="8" y1="8" x2="56" y2="56">
+      <stop offset="0" stop-color="#ffd75e" />
+      <stop offset="0.55" stop-color="#f5b301" />
+      <stop offset="1" stop-color="#ff8a00" />
     </linearGradient>
   </defs>
-  <rect width="32" height="32" rx="9" fill="#0d0e11"/>
-  <!-- Q: compact ring, lower-left, with a short diagonal tail -->
-  <circle cx="10.5" cy="15.5" r="5.5" fill="none" stroke="url(#qt)" stroke-width="3"/>
-  <path d="M14.3 19.3 17.6 22.6" fill="none" stroke="url(#qt)" stroke-width="3" stroke-linecap="round"/>
-  <!-- T: upper-right, clear of the Q -->
-  <path d="M18.8 9.5H27.7" fill="none" stroke="url(#qt)" stroke-width="3" stroke-linecap="round"/>
-  <path d="M23.25 9.9V20.5" fill="none" stroke="url(#qt)" stroke-width="3" stroke-linecap="round"/>
-  <!-- spark: quick as a flash -->
-  <path d="M5.6 24.2 7.7 21.9l-0.7 2.2 2-0.35-2.2 2.5 0.7-2.3z" fill="#ffd75e"/>
+  <!-- cinema-dark tile keeps the mark consistent in browser tab strips -->
+  <rect width="64" height="64" rx="14" fill="#0d0e11" />
+  <!-- ticket torn along a lightning bolt: notches bite the edges, the bolt is the perforation -->
+  <path fill="url(#qt-gold)" fill-rule="evenodd" transform="rotate(-10 32 32)"
+    d="M14 17H50A5 5 0 0 1 55 22V42A5 5 0 0 1 50 47H14A5 5 0 0 1 9 42V22A5 5 0 0 1 14 17Z M9 26A6 6 0 0 1 9 38Z M55 26A6 6 0 0 0 55 38Z M33.15 20.5L21.65 34.3H32L30.85 43.5L42.35 29.7H32Z" />
 </svg>
