@@ -38,6 +38,8 @@ export interface MovieDto {
   rating?: number;
   posterUrl?: string;
   backdropUrl?: string;
+  /** Muted video loop for the homepage spotlight hero (optional). */
+  trailerUrl?: string;
   releaseDate?: string;
   phase?: MoviePhase;
 }

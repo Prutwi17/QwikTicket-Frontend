@@ -1,7 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="8" fill="#0d0e11"/>
-  <!-- ticket stub with side notches -->
-  <path d="M5 10.5h22a2 2 0 0 1 2 2v1.6a2.4 2.4 0 0 0 0 4.8v1.6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.6a2.4 2.4 0 0 0 0-4.8v-1.6a2 2 0 0 1 2-2z" fill="#f5b301"/>
-  <!-- lightning bolt cut-out: quick as a flash -->
-  <path d="M17.6 12.4 11 18.4h3.6l-1.2 4.4 6.8-6.6h-3.8z" fill="#0d0e11"/>
+  <defs>
+    <linearGradient id="qt" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="29" y2="29">
+      <stop offset="0" stop-color="#ffd75e"/>
+      <stop offset="0.55" stop-color="#f5b301"/>
+      <stop offset="1" stop-color="#ff8a00"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="9" fill="#0d0e11"/>
+  <!-- Q: compact ring, lower-left, with a short diagonal tail -->
+  <circle cx="10.5" cy="15.5" r="5.5" fill="none" stroke="url(#qt)" stroke-width="3"/>
+  <path d="M14.3 19.3 17.6 22.6" fill="none" stroke="url(#qt)" stroke-width="3" stroke-linecap="round"/>
+  <!-- T: upper-right, clear of the Q -->
+  <path d="M18.8 9.5H27.7" fill="none" stroke="url(#qt)" stroke-width="3" stroke-linecap="round"/>
+  <path d="M23.25 9.9V20.5" fill="none" stroke="url(#qt)" stroke-width="3" stroke-linecap="round"/>
+  <!-- spark: quick as a flash -->
+  <path d="M5.6 24.2 7.7 21.9l-0.7 2.2 2-0.35-2.2 2.5 0.7-2.3z" fill="#ffd75e"/>
 </svg>

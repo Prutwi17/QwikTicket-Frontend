@@ -10,15 +10,28 @@ function initials(name: string): string {
     .join("");
 }
 
-/** QwikTicket mark: a ticket stub with a lightning-bolt cut-out. */
+/** QwikTicket mark: geometric Q+T monogram with a spark. */
 function BrandMark() {
   return (
     <svg className="brand-icon" viewBox="0 0 32 32" aria-hidden="true">
+      <defs>
+        <linearGradient id="qt-grad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="30" y2="30">
+          <stop offset="0" stopColor="#ffd75e" />
+          <stop offset="0.55" stopColor="#f5b301" />
+          <stop offset="1" stopColor="#ff8a00" />
+        </linearGradient>
+      </defs>
+      <circle cx="10.5" cy="15.5" r="5.5" fill="none" stroke="url(#qt-grad)" strokeWidth="3" />
       <path
-        d="M5 10.5h22a2 2 0 0 1 2 2v1.6a2.4 2.4 0 0 0 0 4.8v1.6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.6a2.4 2.4 0 0 0 0-4.8v-1.6a2 2 0 0 1 2-2z"
-        fill="currentColor"
+        d="M14.3 19.3 17.6 22.6"
+        fill="none"
+        stroke="url(#qt-grad)"
+        strokeWidth="3"
+        strokeLinecap="round"
       />
-      <path d="M17.6 12.4 11 18.4h3.6l-1.2 4.4 6.8-6.6h-3.8z" fill="var(--bg, #0d0e11)" />
+      <path d="M18.8 9.5H27.7" fill="none" stroke="url(#qt-grad)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M23.25 9.9V20.5" fill="none" stroke="url(#qt-grad)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M5.6 24.2 7.7 21.9l-0.7 2.2 2-0.35-2.2 2.5 0.7-2.3z" fill="#ffd75e" />
     </svg>
   );
 }

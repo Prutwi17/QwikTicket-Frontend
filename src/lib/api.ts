@@ -77,7 +77,14 @@ api.interceptors.response.use(
       refreshInFlight = refreshInFlight ?? refreshAccessToken();
       const token = await refreshInFlight;
       refreshInFlight = null;
-      if (token) return api.request(config);
+      if (token) {
+        // The retry still carries the Authorization header that was attached when
+        // the request was first built, and the request interceptor deliberately
+        // does not overwrite an existing one — so the refreshed token has to be
+        // applied here, or the retry sends the expired token again.
+        config.headers.Authorization = `Bearer ${token}`;
+        return api.request(config);
+      }
 
       // Refresh failed: drop the session and let the app prompt for login.
       // Seat holds live in their own context + localStorage, so nothing is lost.
