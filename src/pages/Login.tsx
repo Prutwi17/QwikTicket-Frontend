@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { messageOf } from "../lib/api";
 
-const DEMO = [
+const ACCOUNTS = [
   { label: "Customer", email: "user@qwikticket.dev", password: "user1234" },
   { label: "Cinema owner", email: "owner@qwikticket.dev", password: "owner1234" },
   { label: "Admin", email: "admin@qwikticket.dev", password: "admin1234" },
@@ -38,7 +38,7 @@ export default function Login() {
   return (
     <div className="auth-card">
       <h1>Welcome back</h1>
-      <p className="muted">Sign in to hold seats and book tickets.</p>
+      <p className="muted">Sign in to book tickets.</p>
 
       {error && <div className="error-banner" style={{ marginBottom: "1rem" }}>{error}</div>}
 
@@ -79,10 +79,10 @@ export default function Login() {
         No account? <Link to="/register">Create one</Link>
       </p>
 
-      <div className="demo-box">
-        <strong>Demo accounts</strong> — click to fill:
+      <div className="info-box">
+        <strong>Quick sign-in</strong> — click to fill:
         <div className="row" style={{ flexWrap: "wrap", gap: "0.4rem", marginTop: "0.4rem" }}>
-          {DEMO.map((d) => (
+          {ACCOUNTS.map((d) => (
             <button
               key={d.email}
               type="button"

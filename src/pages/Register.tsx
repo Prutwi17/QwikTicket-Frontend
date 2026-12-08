@@ -136,7 +136,7 @@ export default function Register() {
       </p>
 
       {role === "OWNER" && (
-        <div className="demo-box">
+        <div className="info-box">
           Cinema accounts are independent: your theatre appears as <em>pending</em> until an
           admin approves it — then you can add screens, set pricing policy and publish shows.
         </div>

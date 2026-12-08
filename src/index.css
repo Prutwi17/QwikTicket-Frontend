@@ -1822,7 +1822,7 @@ textarea {
   box-shadow: var(--shadow);
 }
 
-.demo-box {
+.info-box {
   margin-top: 1.1rem;
   padding: 0.8rem 0.9rem;
   border-radius: var(--radius-sm);

@@ -431,7 +431,7 @@ function ShowsTab({ theatres }: { theatres: TheatreDto[] }) {
   const cancelShow = async (id: number) => {
     try {
       await api.post(`/api/owner/shows/${id}/cancel`);
-      toast.success("Show cancelled — seats released.", "Cancelled");
+      toast.success("Show cancelled — seats are available again.", "Cancelled");
       load();
     } catch {
       /* toasted */

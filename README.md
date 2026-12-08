@@ -43,7 +43,7 @@ Copy `.env.example` to `.env` to override the API origin (defaults to the local 
 VITE_API_URL=http://localhost:8080
 ```
 
-### Demo accounts
+### Accounts
 
 | Role   | Email                 | Password    |
 | ------ | --------------------- | ----------- |

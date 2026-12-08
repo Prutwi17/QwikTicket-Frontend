@@ -4,7 +4,7 @@ import type { PaymentConfigDto, RazorpayHandlerResponse } from "../types/api";
 /**
  * Minimal loader for https://checkout.razorpay.com/v1/checkout.js.
  * The script is cached after the first load; failures resolve to false so the
- * caller can fall back to the demo gateway instead of hanging checkout.
+ * caller can fall back to the built-in gateway instead of hanging checkout.
  */
 let scriptPromise: Promise<boolean> | null = null;
 

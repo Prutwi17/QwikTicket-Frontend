@@ -96,9 +96,9 @@ export default function Layout() {
       <footer className="app-footer">
         <div className="container row-between" style={{ flexWrap: "wrap", gap: "0.75rem" }}>
           <span>
-            QwikTicket — real-time seat booking, 5-minute holds, transparent pricing.
+            QwikTicket — real-time seat booking, transparent pricing.
           </span>
-          <span className="faint">Demo build · prices in INR · GST itemised</span>
+          <span className="faint">Prices in INR · GST itemised</span>
         </div>
       </footer>
     </>

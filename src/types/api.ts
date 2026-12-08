@@ -189,7 +189,6 @@ export interface QuoteResponse {
   taxTotal: string;
   total: string;
   cancellationNote: string;
-  holdNote: string;
 }
 
 export type BookingStatus =
@@ -276,7 +275,7 @@ export type PaymentOutcome = "SUCCESS" | "FAILURE";
 
 /* ---- Razorpay ---- */
 
-/** GET /api/payments/config — decides Razorpay vs the demo gateway. */
+/** GET /api/payments/config — decides Razorpay vs the built-in gateway. */
 export interface PaymentConfigDto {
   razorpayConfigured: boolean;
   razorpayKeyId: string | null;

@@ -5,7 +5,7 @@ import PriceBreakdown, { type SeatLine } from "../components/PriceBreakdown";
 import { useAuth } from "../context/AuthContext";
 import { useSeatLock } from "../context/SeatLockContext";
 import { api, statusOf } from "../lib/api";
-import { formatCountdown, formatDateTime } from "../lib/format";
+import { formatDateTime } from "../lib/format";
 import { subscribeSeats } from "../lib/realtime";
 import { toast } from "../lib/toastBus";
 import type { QuoteResponse, SeatEvent, SeatMapResponse, SeatMapSeat, SeatStatus } from "../types/api";
@@ -147,7 +147,7 @@ export default function SeatMapPage() {
     } catch {
       if (!syncErrorRef.current) {
         syncErrorRef.current = true;
-        toast.error("Could not hold those seats. Please try again.", "Hold failed");
+        toast.error("Could not reserve those seats. Please try again.", "Reservation failed");
       }
       setSelected(new Set());
       await loadMap();
@@ -298,14 +298,6 @@ export default function SeatMapPage() {
         </div>
 
         <aside className="stack">
-          {holdActive && (
-            <div className={`hold-banner${lock.secondsLeft <= 30 ? " urgent" : ""}`}>
-              <span>
-                Seats held for you — {formatCountdown(lock.secondsLeft)}
-              </span>
-              <span className="small">{user ? "Reserved in your name" : "Sign in to keep"}</span>
-            </div>
-          )}
 
           {seatLines.length > 0 ? (
             <PriceBreakdown
@@ -319,7 +311,6 @@ export default function SeatMapPage() {
               total={quote?.total ?? "0"}
               notes={
                 <>
-                  {quote?.holdNote && <div className="note">{quote.holdNote}</div>}
                   {quote?.cancellationNote && (
                     <div className="note">{quote.cancellationNote}</div>
                   )}
@@ -345,7 +336,7 @@ export default function SeatMapPage() {
                     Clear selection
                   </button>
                   {!holdActive && selected.size > 0 && (
-                    <div className="note center">Hold expired — tap the seats again.</div>
+                    <div className="note center">Your selection timed out — tap the seats again.</div>
                   )}
                 </div>
               }
@@ -354,8 +345,8 @@ export default function SeatMapPage() {
             <div className="card">
               <strong>Pick your seats</strong>
               <p className="small muted" style={{ marginBottom: 0, marginTop: "0.4rem" }}>
-                Tap any available seat. You get 5 minutes to pay — prices are shown in full,
-                including convenience fee and GST, before you commit.
+                Tap any available seat — prices are shown in full, including convenience fee
+                and GST, before you commit.
               </p>
             </div>
           )}

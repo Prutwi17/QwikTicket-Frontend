@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import PriceBreakdown from "../components/PriceBreakdown";
 import { api, statusOf } from "../lib/api";
-import { formatCountdown, formatDateTime, formatINR } from "../lib/format";
+import { formatDateTime, formatINR } from "../lib/format";
 import { fetchPaymentConfig, openRazorpayCheckout } from "../lib/razorpay";
 import { toast } from "../lib/toastBus";
 import type {
@@ -83,7 +83,7 @@ export default function BookingConfirmation() {
           description: `${booking.seatsCount} seat(s) · ${booking.movieTitle}`,
         });
         if (!handler) {
-          toast.info("Payment cancelled. Your seats are still held.", "Checkout");
+          toast.info("Payment cancelled. Your seats are still reserved.", "Checkout");
           return;
         }
         payload = {
@@ -193,10 +193,6 @@ export default function BookingConfirmation() {
 
       {isPending && (
         <div className="hold-banner" style={{ marginTop: "1.25rem" }}>
-          <span>
-            Awaiting payment — {formatCountdown(booking.secondsUntilHoldExpires)} left before
-            these seats are released
-          </span>
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -281,11 +277,7 @@ export default function BookingConfirmation() {
             <button type="button" className="btn btn-danger btn-block" onClick={() => void openCancel()}>
               Cancel booking
             </button>
-          ) : isPending ? (
-            <div className="note center">
-              Seats are released automatically if payment isn't completed in time.
-            </div>
-          ) : isCancelled ? (
+          ) : isPending ? null : isCancelled ? (
             <div className="note center">
               Refund status: <strong>{booking.refund?.status ?? "PROCESSED"}</strong> — this page
               shows the final amount.

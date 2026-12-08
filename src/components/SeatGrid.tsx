@@ -54,7 +54,7 @@ export default function SeatGrid({ rows, aisleAfterSeat, selectedIds, onToggle, 
                   disabled={disabled || busy}
                   aria-pressed={selected}
                   aria-label={`${seat.label}, ${selected ? "selected" : seat.status.toLowerCase()}, ₹${seat.price}`}
-                  title={`${seat.label} · ₹${seat.price} · ${selected ? "your hold" : seat.status}`}
+                  title={`${seat.label} · ₹${seat.price} · ${selected ? "your selection" : seat.status === "LOCKED" ? "held by another" : seat.status === "BOOKED" ? "booked" : "available"}`}
                   onClick={() => click(seat, selected)}
                 >
                   {seat.seatNumber}

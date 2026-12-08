@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import PriceBreakdown from "../components/PriceBreakdown";
 import { useSeatLock } from "../context/SeatLockContext";
 import { api, statusOf } from "../lib/api";
-import { formatCountdown, formatINR, uuid } from "../lib/format";
+import { formatINR, uuid } from "../lib/format";
 import {
   fetchPaymentConfig,
   openRazorpayCheckout,
@@ -17,7 +17,7 @@ import type {
 } from "../types/api";
 
 /** Shown only when Razorpay keys are not configured on the server. */
-const DEMO_METHODS: { key: PaymentMethod; label: string; hint: string }[] = [
+const FALLBACK_METHODS: { key: PaymentMethod; label: string; hint: string }[] = [
   { key: "CARD", label: "Card", hint: "Credit / debit card" },
   { key: "UPI", label: "UPI", hint: "Any UPI app" },
   { key: "WALLET", label: "Wallet", hint: "QwikTicket balance" },
@@ -65,7 +65,7 @@ export default function Checkout() {
         }
       })
       .catch(() => {
-        /* demo gateway is the safe default */
+        /* the built-in gateway is the safe default */
       });
     return () => {
       cancelled = true;
@@ -129,7 +129,7 @@ export default function Checkout() {
         });
         if (!handler) {
           /* modal dismissed — booking stays PENDING_PAYMENT, hold stays live */
-          toast.info("Payment cancelled. Your seats are still held.", "Checkout");
+          toast.info("Payment cancelled. Your seats are still reserved.", "Checkout");
           return;
         }
         /* 3) server verifies the signature before confirming */
@@ -164,7 +164,7 @@ export default function Checkout() {
       const status = statusOf(err);
       if (status === 409) {
         // Seat contention or an expired hold: the seat map has the truth.
-        toast.error("Your hold is no longer valid — seats may have changed.", "Hold lost");
+        toast.error("Those seats are no longer available — pick them again.", "Seats changed");
         doneRef.current = true;
         await lock.clear();
         navigate(`/shows/${showId}/seats`, { replace: true });
@@ -189,11 +189,6 @@ export default function Checkout() {
       </Link>
       <h1 style={{ marginTop: "0.6rem" }}>Checkout</h1>
 
-      <div className="hold-banner" style={{ marginBottom: "1.25rem" }}>
-        <span>Seats held for {formatCountdown(lock.secondsLeft)}</span>
-        <span className="small">{seatIds.length} seat(s) reserved for you</span>
-      </div>
-
       <div className="stack" style={{ gap: "1.25rem" }}>
         <div className="panel">
           <div className="panel-head">
@@ -201,7 +196,7 @@ export default function Checkout() {
             <span className="small faint">
               {razorpayOn
                 ? "Secured by Razorpay · UPI, cards, netbanking"
-                : "Demo gateway — no real money moves"}
+                : "Card, UPI & wallet"}
             </span>
           </div>
           <div className="panel-body">
@@ -228,7 +223,7 @@ export default function Checkout() {
             ) : (
               <>
                 <div className="row" style={{ flexWrap: "wrap", gap: "0.6rem" }}>
-                  {DEMO_METHODS.map((m) => (
+                  {FALLBACK_METHODS.map((m) => (
                     <button
                       key={m.key}
                       type="button"
@@ -271,7 +266,6 @@ export default function Checkout() {
           notes={
             <>
               {quoting && <div className="note">Checking the latest price…</div>}
-              {quote?.holdNote && <div className="note">{quote.holdNote}</div>}
               {quote?.cancellationNote && (
                 <div className="note">{quote.cancellationNote}</div>
               )}
