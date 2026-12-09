@@ -49,7 +49,7 @@ VITE_API_URL=http://localhost:8080
 | ------ | --------------------- | ----------- |
 | Customer | `user@qwikticket.dev` | `user1234`  |
 | Owner    | `owner@qwikticket.dev`| `owner1234` |
-| Admin    | `admin@qwikticket.dev`| `admin1234` |
+| Admin    | `ADMIN_EMAIL` (default `admin@qwikticket.dev`) | set via `ADMIN_PASSWORD` on first boot — no default |
 
 The sign-in page has one-click buttons that fill these in.
 

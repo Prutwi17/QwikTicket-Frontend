@@ -6,7 +6,9 @@ import { messageOf } from "../lib/api";
 const ACCOUNTS = [
   { label: "Customer", email: "user@qwikticket.dev", password: "user1234" },
   { label: "Cinema owner", email: "owner@qwikticket.dev", password: "owner1234" },
-  { label: "Admin", email: "admin@qwikticket.dev", password: "admin1234" },
+  // No admin quick-fill: the admin account has no default password (it is
+  // created from ADMIN_PASSWORD on first boot), so a prefilled button would
+  // advertise a credential that should not exist.
 ];
 
 export default function Login() {

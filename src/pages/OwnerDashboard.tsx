@@ -415,7 +415,10 @@ function ShowsTab({ theatres }: { theatres: TheatreDto[] }) {
       await api.post("/api/owner/shows", {
         movieId: Number(form.movieId),
         screenId: Number(form.screenId),
-        startTime: new Date(form.startTime).toISOString(),
+        /* datetime-local gives wall-clock time; the API field is a zone-less
+           LocalDateTime, so send it as-is — toISOString() would shift it by the
+           browser's UTC offset and the show would appear hours off. */
+        startTime: form.startTime,
         basePrice: Number(form.basePrice),
       });
       toast.success("Show scheduled.", "Published");
