@@ -107,16 +107,6 @@ function Spotlight({ slides }: { slides: MovieDto[] }) {
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [watchlist, setWatchlist] = useState<number[]>(() => {
-    try {
-      const raw = localStorage.getItem("qt-watchlist");
-      const parsed: unknown = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.filter((n): n is number => typeof n === "number") : [];
-    } catch {
-      return [];
-    }
-  });
-
   const elapsed = useRef(0);
   const touchX = useRef<number | null>(null);
   const videos = useRef<(HTMLVideoElement | null)[]>([]);
@@ -188,18 +178,6 @@ function Spotlight({ slides }: { slides: MovieDto[] }) {
     if (Math.abs(dx) > 48) select(active + (dx < 0 ? 1 : -1));
   };
 
-  const toggleWatch = (id: number) => {
-    setWatchlist((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      try {
-        localStorage.setItem("qt-watchlist", JSON.stringify(next));
-      } catch {
-        /* private mode — keep it in memory only */
-      }
-      return next;
-    });
-  };
-
   if (!movie) return null;
 
   const year = movie.releaseDate?.slice(0, 4);
@@ -210,7 +188,6 @@ function Spotlight({ slides }: { slides: MovieDto[] }) {
     movie.languages,
   ].filter((bit): bit is string => Boolean(bit));
   const genres = splitList(movie.genres).slice(0, 3);
-  const saved = watchlist.includes(movie.id);
 
   return (
     <section
@@ -278,17 +255,6 @@ function Spotlight({ slides }: { slides: MovieDto[] }) {
           <Link className="btn btn-primary btn-lg" to={`/movies/${movie.id}`}>
             Book Tickets
           </Link>
-          <button
-            type="button"
-            className={`spot-watch${saved ? " saved" : ""}`}
-            onClick={() => toggleWatch(movie.id)}
-            aria-pressed={saved}
-          >
-            <span className="spot-watch-icon" aria-hidden="true">
-              {saved ? "✓" : "+"}
-            </span>
-            {saved ? "In watchlist" : "Watchlist"}
-          </button>
         </div>
       </div>
 

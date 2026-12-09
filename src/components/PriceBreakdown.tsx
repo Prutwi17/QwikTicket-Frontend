@@ -20,6 +20,12 @@ interface Props {
   total: string;
   footer?: ReactNode;
   notes?: ReactNode;
+  /**
+   * The panel sticks to the top of the viewport — perfect as a checkout sidebar,
+   * but on a single-column page it would paint over anything rendered after it
+   * (the cancel confirmation). Pass {@code false} while such content is open.
+   */
+  sticky?: boolean;
 }
 
 /**
@@ -38,9 +44,10 @@ export default function PriceBreakdown({
   total,
   footer,
   notes,
+  sticky = true,
 }: Props) {
   return (
-    <div className="price-panel">
+    <div className="price-panel" style={sticky ? undefined : { position: "static" }}>
       <div className="price-head">
         <strong>{heading}</strong>
       </div>

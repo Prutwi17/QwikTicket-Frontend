@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import PriceBreakdown from "../components/PriceBreakdown";
 import { api, statusOf } from "../lib/api";
@@ -36,6 +36,15 @@ export default function BookingConfirmation() {
   const [quote, setQuote] = useState<CancellationQuoteDto | null>(null);
   const [showCancel, setShowCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const cancelCardRef = useRef<HTMLDivElement>(null);
+
+  /* Bring the confirmation card into view when it opens — it renders below the
+   * price panel, and the sticky header must not clip it. */
+  useEffect(() => {
+    if (showCancel) {
+      cancelCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [showCancel]);
 
   const load = useCallback(() => {
     return api
@@ -248,6 +257,9 @@ export default function BookingConfirmation() {
 
       <PriceBreakdown
         heading="Paid"
+        /* The confirmation card renders directly below — a sticky panel here
+           would paint over it and block the page from scrolling to it. */
+        sticky={!showCancel}
         seatLines={booking.seats.map((s) => ({
           label: s.label,
           sub: s.seatType,
@@ -287,7 +299,15 @@ export default function BookingConfirmation() {
       />
 
       {showCancel && quote && (
-        <div className="card" style={{ marginTop: "1.25rem", borderColor: "var(--border-strong)" }}>
+        <div
+          ref={cancelCardRef}
+          className="card"
+          style={{
+            marginTop: "1.25rem",
+            borderColor: "var(--border-strong)",
+            scrollMarginTop: "calc(var(--header-h) + 1rem)",
+          }}
+        >
           <h3>Cancel this booking?</h3>
           {quote.eligible ? (
             <>
