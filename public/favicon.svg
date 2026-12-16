@@ -5,9 +5,9 @@
       <stop offset="100%" stop-color="#0b0c0f"/>
     </linearGradient>
     <linearGradient id="qt-fav-gold" x1="0%" y1="90%" x2="95%" y2="8%">
-      <stop offset="0%" stop-color="#e27100"/>
-      <stop offset="45%" stop-color="#ffa206"/>
-      <stop offset="100%" stop-color="#ffd83b"/>
+      <stop offset="0%" stop-color="#e63759"/>
+      <stop offset="45%" stop-color="#ff5c7c"/>
+      <stop offset="100%" stop-color="#ffb3c1"/>
     </linearGradient>
     <mask id="qt-fav-mb">
       <rect x="-280" y="-160" width="520" height="320" fill="white"/>
@@ -30,7 +30,7 @@
     </mask>
   </defs>
   <rect width="64" height="64" rx="15" fill="url(#qt-fav-bg)"/>
-  <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="13.75" fill="none" stroke="#ffb70c" stroke-opacity="0.34" stroke-width="1.5"/>
+  <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="13.75" fill="none" stroke="#ff758f" stroke-opacity="0.38" stroke-width="1.5"/>
   <g transform="translate(36, 33) scale(0.185) rotate(-33.2)">
     <g mask="url(#qt-fav-mb)">
       <rect x="-112" y="-52" width="212" height="104" rx="4" fill="url(#qt-fav-gold)"/>

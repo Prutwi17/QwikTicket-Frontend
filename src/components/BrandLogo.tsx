@@ -34,31 +34,31 @@ export function BrandMark({ height = 34, className }: BrandMarkProps) {
       aria-hidden="true"
     >
       <defs>
-        {/* Warm gold -> rich amber gradient diagonally across the flying ticket */}
+        {/* Light rose-pink -> BookMyShow pink gradient diagonally across the flying ticket */}
         <linearGradient id={ids.gold} x1="0%" y1="90%" x2="95%" y2="8%">
-          <stop offset="0%" stopColor="#e27100" />
-          <stop offset="38%" stopColor="#fb9804" />
-          <stop offset="72%" stopColor="#ffb70c" />
-          <stop offset="100%" stopColor="#ffd83b" />
+          <stop offset="0%" stopColor="#e63759" />
+          <stop offset="38%" stopColor="#f84464" />
+          <stop offset="72%" stopColor="#ff758f" />
+          <stop offset="100%" stopColor="#ffb3c1" />
         </linearGradient>
 
         {/* Subtle bright upper highlight rim */}
         <linearGradient id={ids.topBevel} x1="0%" y1="50%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#ffcb38" stopOpacity="0.4" />
-          <stop offset="55%" stopColor="#ffe77a" stopOpacity="0.88" />
-          <stop offset="100%" stopColor="#fff3aa" stopOpacity="0.95" />
+          <stop offset="0%" stopColor="#ff8fa3" stopOpacity="0.45" />
+          <stop offset="55%" stopColor="#ffc2cd" stopOpacity="0.9" />
+          <stop offset="100%" stopColor="#ffe0e6" stopOpacity="0.96" />
         </linearGradient>
 
         {/* Two-tone beveled arrow shading */}
         <linearGradient id={ids.arrowTop} x1="0%" y1="100%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#ff9e08" />
-          <stop offset="55%" stopColor="#ffc820" />
-          <stop offset="100%" stopColor="#ffe359" />
+          <stop offset="0%" stopColor="#ff5c7c" />
+          <stop offset="55%" stopColor="#ff859d" />
+          <stop offset="100%" stopColor="#ffbac7" />
         </linearGradient>
         <linearGradient id={ids.arrowBot} x1="0%" y1="100%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#d96700" />
-          <stop offset="65%" stopColor="#f28400" />
-          <stop offset="100%" stopColor="#ffa90d" />
+          <stop offset="0%" stopColor="#d92b4c" />
+          <stop offset="65%" stopColor="#f84464" />
+          <stop offset="100%" stopColor="#ff6b88" />
         </linearGradient>
 
         {/* Cutouts in horizontal ticket space (center 0,0 before -33.2deg rotation) */}
@@ -125,8 +125,8 @@ export function BrandMark({ height = 34, className }: BrandMarkProps) {
           <rect x="-112" y="-52" width="212" height="3.5" fill={`url(#${ids.topBevel})`} />
           {/* Leading stub bright face edge */}
           <rect x="96" y="-52" width="4" height="104" fill={`url(#${ids.topBevel})`} opacity="0.5" />
-          {/* Bottom subtle warm amber depth edge */}
-          <rect x="-112" y="48.5" width="212" height="3.5" fill="#b84f00" opacity="0.32" />
+          {/* Bottom subtle deep rose depth edge */}
+          <rect x="-112" y="48.5" width="212" height="3.5" fill="#9e1934" opacity="0.35" />
         </g>
 
         {/* Speed streak 1 (upper thin kinetic trail behind top left corner) */}

@@ -74,6 +74,18 @@ function SoundIcon({ muted }: { muted: boolean }) {
 
 /* ------------------------------------------------------ movie grid card */
 
+function RatingBadge({ rating, variant }: { rating?: number; variant: "poster" | "lane" }) {
+  if (typeof rating !== "number" || rating <= 0) return null;
+  return (
+    <span className={variant === "poster" ? "poster-rating" : "lane-rating"}>
+      <span className="rating-star" aria-hidden="true">
+        ★
+      </span>{" "}
+      {rating.toFixed(1)}
+    </span>
+  );
+}
+
 function MovieCard({ movie }: { movie: MovieDto }) {
   return (
     <Link to={`/movies/${movie.id}`} className="movie-card">
@@ -83,9 +95,7 @@ function MovieCard({ movie }: { movie: MovieDto }) {
         ) : (
           <div className="poster-fallback">{movie.title.slice(0, 2).toUpperCase()}</div>
         )}
-        {typeof movie.rating === "number" && movie.rating > 0 && (
-          <span className="poster-rating">★ {movie.rating.toFixed(1)}</span>
-        )}
+        <RatingBadge rating={movie.rating} variant="poster" />
       </div>
       <div className="movie-meta">
         <span className="movie-title">{movie.title}</span>
@@ -384,9 +394,7 @@ function Swimlane({ title, note, movies }: { title: string; note: string; movies
                 ) : (
                   <div className="poster-fallback">{m.title.slice(0, 2).toUpperCase()}</div>
                 )}
-                {typeof m.rating === "number" && m.rating > 0 && (
-                  <span className="lane-rating">★ {m.rating.toFixed(1)}</span>
-                )}
+                <RatingBadge rating={m.rating} variant="lane" />
                 <span className="lane-booknow">Book Now</span>
               </div>
               <div className="lane-meta">
