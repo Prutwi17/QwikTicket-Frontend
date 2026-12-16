@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { BrandLockup } from "../components/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 import { messageOf } from "../lib/api";
 
@@ -40,6 +41,9 @@ export default function Register() {
 
   return (
     <div className="auth-card">
+      <div className="auth-brand">
+        <BrandLockup layout="stacked" markHeight={52} />
+      </div>
       <h1>Create your account</h1>
       <p className="muted">
         Book tickets in seconds — or register your own cinema to list shows.

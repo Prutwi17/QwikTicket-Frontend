@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { BrandLockup } from "../components/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 import { messageOf } from "../lib/api";
 
@@ -41,6 +42,9 @@ export default function Login() {
 
   return (
     <div className="auth-card">
+      <div className="auth-brand">
+        <BrandLockup layout="stacked" markHeight={52} />
+      </div>
       <h1>Welcome back</h1>
       <p className="muted">
         {role === "OWNER"

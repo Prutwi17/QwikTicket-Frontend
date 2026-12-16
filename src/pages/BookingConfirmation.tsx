@@ -1,6 +1,7 @@
 import axios from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { BrandMark } from "../components/BrandLogo";
 import PriceBreakdown from "../components/PriceBreakdown";
 import { api, messageOf, statusOf } from "../lib/api";
 import { formatCountdown, formatDateTime, formatINR } from "../lib/format";
@@ -267,7 +268,12 @@ export default function BookingConfirmation() {
                     <strong>{ticket.seatLabel}</strong>
                     <div className="small faint">{ticket.seatType}</div>
                   </div>
-                  <div className="small muted mono">{formatINR(ticket.price)}</div>
+                  <div className="row" style={{ gap: "0.55rem" }}>
+                    <span className="ticket-brand" aria-hidden="true">
+                      <BrandMark height={15} />
+                    </span>
+                    <div className="small muted mono">{formatINR(ticket.price)}</div>
+                  </div>
                 </div>
                 <div className="ticket-qr">
                   {ticket.qrDataUrl ? (
