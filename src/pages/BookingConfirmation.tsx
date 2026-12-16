@@ -1,8 +1,9 @@
+import axios from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import PriceBreakdown from "../components/PriceBreakdown";
-import { api, statusOf } from "../lib/api";
-import { formatDateTime, formatINR } from "../lib/format";
+import { api, messageOf, statusOf } from "../lib/api";
+import { formatCountdown, formatDateTime, formatINR } from "../lib/format";
 import { fetchPaymentConfig, openRazorpayCheckout } from "../lib/razorpay";
 import { toast } from "../lib/toastBus";
 import type {
@@ -32,10 +33,13 @@ export default function BookingConfirmation() {
   const [booking, setBooking] = useState<BookingDetailDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+  /** Last good payload — a failed refresh must not blank an already-loaded page. */
+  const loadedRef = useRef<BookingDetailDto | null>(null);
 
   const [quote, setQuote] = useState<CancellationQuoteDto | null>(null);
   const [showCancel, setShowCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [holdSecondsLeft, setHoldSecondsLeft] = useState(0);
   const cancelCardRef = useRef<HTMLDivElement>(null);
 
   /* Bring the confirmation card into view when it opens — it renders below the
@@ -50,13 +54,18 @@ export default function BookingConfirmation() {
     return api
       .get<BookingDetailDto>(`/api/bookings/${bookingRef}`)
       .then(({ data }) => {
+        loadedRef.current = data;
         setBooking(data);
         setError(null);
         return data;
       })
       .catch((err: unknown) => {
-        if (statusOf(err) === 404) setError("Booking not found.");
-        else setError("Could not load this booking.");
+        // Only the first load (nothing on screen yet) may replace the page —
+        // a transient hiccup in the 15 s poll keeps the last good booking.
+        if (!loadedRef.current) {
+          if (statusOf(err) === 404) setError("Booking not found.");
+          else setError("Could not load this booking.");
+        }
         return null;
       });
   }, [bookingRef]);
@@ -65,21 +74,36 @@ export default function BookingConfirmation() {
     void load();
   }, [load]);
 
-  /* Pending bookings: refresh the countdown while the hold is ticking. */
+  /* Pending bookings: tick the countdown locally and refresh from server every 15s. */
   useEffect(() => {
-    if (booking?.status !== "PENDING_PAYMENT") return;
-    const timer = window.setInterval(() => void load(), 15000);
-    return () => window.clearInterval(timer);
-  }, [booking?.status, load]);
+    if (booking?.status !== "PENDING_PAYMENT") {
+      setHoldSecondsLeft(0);
+      return;
+    }
+    setHoldSecondsLeft(booking.secondsUntilHoldExpires);
+    const tick = window.setInterval(() => {
+      setHoldSecondsLeft((s) => Math.max(0, s - 1));
+    }, 1000);
+    const poll = window.setInterval(() => void load(), 15000);
+    return () => {
+      window.clearInterval(tick);
+      window.clearInterval(poll);
+    };
+  }, [booking?.status, booking?.secondsUntilHoldExpires, load]);
 
   const payNow = async (method: PaymentMethod = "UPI") => {
     if (!booking || paying) return;
     setPaying(true);
     try {
-      /* Prefer the live gateway when the server has Razorpay keys. */
-      let payload: Record<string, unknown> = { method, outcome: "SUCCESS" };
+      /* Prefer the live gateway unless the server explicitly says its keys are
+         absent — an unreachable config probe must never fall through to a fake
+         `outcome: "SUCCESS"` payment. */
       const config = await fetchPaymentConfig().catch(() => null);
-      if (config?.razorpayConfigured) {
+      let payload: Record<string, unknown>;
+      if (config && config.razorpayConfigured === false) {
+        /* Built-in gateway — only reachable on an explicit `false`. */
+        payload = { method, outcome: "SUCCESS" };
+      } else {
         const { data: order } = await api.post<RazorpayOrderDto>(
           `/api/bookings/${booking.bookingRef}/razorpay-order`,
         );
@@ -110,10 +134,13 @@ export default function BookingConfirmation() {
       setBooking(data);
       if (data.status === "CONFIRMED") {
         toast.success("Payment captured. Your tickets are ready.", "Confirmed");
-        void load();
       }
-    } catch {
-      /* axios already toasted */
+    } catch (err) {
+      // Axios errors were already toasted by the interceptor; a plain Error
+      // (e.g. checkout.js failed to load) never was — surface it here.
+      if (!axios.isAxiosError(err)) {
+        toast.error(messageOf(err) ?? "Payment could not be opened.", "Payment failed");
+      }
     } finally {
       setPaying(false);
     }
@@ -145,7 +172,6 @@ export default function BookingConfirmation() {
       toast.success(data.message, "Cancelled");
     } catch (err) {
       if (statusOf(err) === 409) {
-        toast.error("This booking can no longer be cancelled.", "Too late");
         setShowCancel(false);
         void load();
       }
@@ -201,11 +227,19 @@ export default function BookingConfirmation() {
       </div>
 
       {isPending && (
-        <div className="hold-banner" style={{ marginTop: "1.25rem" }}>
+        <div
+          className={`hold-banner${holdSecondsLeft > 0 && holdSecondsLeft <= 60 ? " urgent" : ""}`}
+          style={{ marginTop: "1.25rem" }}
+        >
+          <span>
+            {holdSecondsLeft > 0
+              ? `Seats reserved · pay within ${formatCountdown(holdSecondsLeft)}`
+              : "Reservation hold expired — refresh or pick seats again"}
+          </span>
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            disabled={paying || booking.secondsUntilHoldExpires === 0}
+            disabled={paying || holdSecondsLeft === 0}
             onClick={() => void payNow()}
           >
             {paying ? "Paying…" : `Pay ${formatINR(booking.totalAmount)}`}
@@ -271,7 +305,7 @@ export default function BookingConfirmation() {
         taxTotal={booking.taxAmount}
         total={booking.totalAmount}
         notes={
-          isCancelled && booking.refund ? (
+          booking.refund ? (
             <div className="note" style={{ marginTop: "0.75rem" }}>
               <strong style={{ color: "var(--danger)" }}>
                 Refund {formatINR(booking.refund.amount)} · {booking.refund.status}

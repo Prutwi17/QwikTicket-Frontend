@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api } from "../lib/api";
+import { useCity } from "../context/CityContext";
+import { api, statusOf } from "../lib/api";
 import { formatDuration, formatTime, nextDays, splitList, toDateKey } from "../lib/format";
 import type { MovieDto, ShowDto } from "../types/api";
 
@@ -33,31 +34,53 @@ function groupByTheatre(shows: ShowDto[]): TheatreGroup[] {
 export default function MovieDetail() {
   const { id } = useParams();
   const movieId = Number(id);
+  const validMovieId = Number.isInteger(movieId) && movieId > 0;
 
   const days = useMemo(() => nextDays(7), []);
   const [date, setDate] = useState(() => toDateKey(days[0]!));
+
+  const { city } = useCity();
+  const [showAllCities, setShowAllCities] = useState(false);
 
   const [movie, setMovie] = useState<MovieDto | null>(null);
   const [shows, setShows] = useState<ShowDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    setShowAllCities(false);
+  }, [city]);
+
+  useEffect(() => {
+    if (!validMovieId) {
+      setNotFound(true);
+      return;
+    }
     let cancelled = false;
+    setError(null);
     api
       .get<MovieDto>(`/api/movies/${movieId}`)
       .then(({ data }) => {
         if (!cancelled) setMovie(data);
       })
-      .catch(() => {
-        if (!cancelled) setNotFound(true);
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        // Only a real 404 is "not found" — a network blip or 5xx must stay retryable.
+        if (statusOf(err) === 404 || statusOf(err) === 400) setNotFound(true);
+        else setError("Could not load this movie.");
       });
     return () => {
       cancelled = true;
     };
-  }, [movieId]);
+  }, [movieId, validMovieId, retry]);
 
   useEffect(() => {
+    if (!validMovieId) {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     api
@@ -74,7 +97,7 @@ export default function MovieDetail() {
     return () => {
       cancelled = true;
     };
-  }, [movieId, date]);
+  }, [movieId, validMovieId, date]);
 
   if (notFound) {
     return (
@@ -89,7 +112,25 @@ export default function MovieDetail() {
     );
   }
 
-  const groups = groupByTheatre(shows);
+  if (error) {
+    return (
+      <div className="container page">
+        <div className="error-banner">
+          {error}{" "}
+          <button className="btn btn-ghost btn-sm" onClick={() => setRetry((n) => n + 1)}>
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const visibleShows = useMemo(() => {
+    if (!city || showAllCities) return shows;
+    return shows.filter((s) => s.city.toLowerCase() === city.toLowerCase());
+  }, [shows, city, showAllCities]);
+
+  const groups = groupByTheatre(visibleShows);
 
   return (
     <div className="container page">
@@ -119,11 +160,24 @@ export default function MovieDetail() {
 
       <div className="section-title">
         <h2>Showtimes</h2>
-        <span className="small faint">Pick a date, then a time</span>
+        <div className="row" style={{ gap: "0.5rem" }}>
+          <span className="small faint">
+            {city && !showAllCities ? `Showing ${city} cinemas` : "Pick a date, then a time"}
+          </span>
+          {city && shows.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setShowAllCities((v) => !v)}
+            >
+              {showAllCities ? `Filter to ${city}` : "Show all cities"}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="date-strip" style={{ marginBottom: "1.25rem" }}>
-        {days.map((d) => {
+        {days.map((d, i) => {
           const key = toDateKey(d);
           const active = key === date;
           return (
@@ -134,7 +188,7 @@ export default function MovieDetail() {
               onClick={() => setDate(key)}
             >
               <div className="dow">
-                {active ? "Today" : d.toLocaleDateString("en-IN", { weekday: "short" })}
+                {i === 0 ? "Today" : d.toLocaleDateString("en-IN", { weekday: "short" })}
               </div>
               <div className="dnum">{d.getDate()}</div>
               <div className="dow">{d.toLocaleDateString("en-IN", { month: "short" })}</div>
@@ -150,14 +204,29 @@ export default function MovieDetail() {
         </div>
       ) : groups.length === 0 ? (
         <div className="empty">
-          <h3>No shows on this date</h3>
-          <p className="muted">Try another day — or check back soon.</p>
+          <h3>
+            {city && !showAllCities && shows.length > 0
+              ? `No shows in ${city} on this date`
+              : "No shows on this date"}
+          </h3>
+          <p className="muted">
+            {city && !showAllCities && shows.length > 0
+              ? `This film has ${shows.length} ${shows.length === 1 ? "show" : "shows"} in other cities.`
+              : "Try another day — or check back soon."}
+          </p>
+          {city && !showAllCities && shows.length > 0 && (
+            <button type="button" className="btn btn-ghost" onClick={() => setShowAllCities(true)}>
+              Show all cities
+            </button>
+          )}
         </div>
       ) : (
         groups.map((group) => (
           <div className="theatre-block" key={group.theatreId}>
             <div className="theatre-head">
-              <strong>{group.theatreName}</strong>
+              <Link to={`/theatres/${group.theatreId}`} className="theatre-head-link">
+                <strong>{group.theatreName}</strong>
+              </Link>
               <span className="small faint">{group.city}</span>
               <span className="spacer" />
               <span className="small faint">

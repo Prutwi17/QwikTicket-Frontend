@@ -1,4 +1,5 @@
-import { Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { Route, Routes, useLocation } from "react-router-dom";
 import Layout from "./components/Layout";
 import RequireAuth from "./components/RequireAuth";
 import BookingConfirmation from "./pages/BookingConfirmation";
@@ -11,13 +12,29 @@ import NotFound from "./pages/NotFound";
 import OwnerDashboard from "./pages/OwnerDashboard";
 import Register from "./pages/Register";
 import SeatMapPage from "./pages/SeatMapPage";
+import TheatreDetail from "./pages/TheatreDetail";
+import Theatres from "./pages/Theatres";
+
+/** Scrolls to the top on route change only — query-only changes (in-page
+ *  `?phase=` tabs) keep the reader's position. */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
 
 export default function App() {
   return (
-    <Routes>
-      <Route element={<Layout />}>
+    <>
+      <ScrollToTop />
+      <Routes>
+        <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="movies/:id" element={<MovieDetail />} />
+        <Route path="theatres" element={<Theatres />} />
+        <Route path="theatres/:id" element={<TheatreDetail />} />
         <Route path="shows/:showId/seats" element={<SeatMapPage />} />
         <Route
           path="shows/:showId/checkout"
@@ -46,7 +63,7 @@ export default function App() {
         <Route
           path="owner"
           element={
-            <RequireAuth>
+            <RequireAuth roles={["OWNER", "ADMIN"]}>
               <OwnerDashboard />
             </RequireAuth>
           }
@@ -55,6 +72,7 @@ export default function App() {
         <Route path="register" element={<Register />} />
         <Route path="*" element={<NotFound />} />
       </Route>
-    </Routes>
+      </Routes>
+    </>
   );
 }

@@ -10,7 +10,29 @@ let scriptPromise: Promise<boolean> | null = null;
 
 declare global {
   interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+    Razorpay?: new (options: Record<string, unknown>) => {
+      open: () => void;
+      close: () => void;
+    };
+  }
+}
+
+/** The Checkout modal currently on screen, so a page teardown can dismiss it. */
+let openModal: { close: () => void } | null = null;
+
+/**
+ * Closes the Razorpay modal opened by {@link openRazorpayCheckout}, if any.
+ * Call it from an unmount cleanup: navigating away must not leave the gateway
+ * overlay up (its late `resolve(null)` is treated as an app-side close by the
+ * caller, which then skips the "your seats are still reserved" toast).
+ */
+export function closeRazorpayCheckout(): void {
+  const modal = openModal;
+  openModal = null;
+  try {
+    modal?.close();
+  } catch {
+    /* already gone */
   }
 }
 
@@ -34,7 +56,9 @@ export function loadRazorpayScript(): Promise<boolean> {
 
 /** Razorpay capability as the server sees it (cached for the session). */
 export async function fetchPaymentConfig(): Promise<PaymentConfigDto> {
-  const { data } = await api.get<PaymentConfigDto>("/api/payments/config");
+  const { data } = await api.get<PaymentConfigDto>("/api/payments/config", {
+    skipErrorToast: true,
+  });
   return data;
 }
 
@@ -61,6 +85,14 @@ export async function openRazorpayCheckout(
   }
 
   return new Promise<RazorpayHandlerResponse | null>((resolve) => {
+    let instance: { open: () => void; close: () => void } | null = null;
+
+    // Single exit point: drops our handle so a later close() is a no-op.
+    const settle = (value: RazorpayHandlerResponse | null) => {
+      if (openModal === instance) openModal = null;
+      resolve(value);
+    };
+
     const options: Record<string, unknown> = {
       key: args.keyId,
       order_id: args.orderId,
@@ -70,11 +102,13 @@ export async function openRazorpayCheckout(
       description: args.description,
       prefill: args.prefill ?? {},
       theme: { color: "#f5b301" },
-      handler: (response: RazorpayHandlerResponse) => resolve(response),
+      handler: (response: RazorpayHandlerResponse) => settle(response),
       modal: {
-        ondismiss: () => resolve(null),
+        ondismiss: () => settle(null),
       },
     };
-    new window.Razorpay!(options).open();
+    instance = new window.Razorpay!(options);
+    openModal = instance;
+    instance.open();
   });
 }

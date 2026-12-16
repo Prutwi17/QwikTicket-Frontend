@@ -15,9 +15,22 @@ export function formatINR(value: string | number | null | undefined): string {
   return inr.format(n);
 }
 
+/**
+ * Parses a backend timestamp. The API's schedule fields are zone-less
+ * LocalDateTime strings in IST wall clock, which `new Date()` would otherwise
+ * interpret in the viewer's own zone — so give them an explicit +05:30.
+ * Values that already carry an offset (Z or ±hh:mm) are parsed as-is, and a
+ * value the offset can't fix (e.g. a bare date) falls back to plain parsing.
+ */
+export function parseServerLocal(iso: string): Date {
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/.test(iso)) return new Date(iso);
+  const shifted = new Date(`${iso}+05:30`);
+  return Number.isNaN(shifted.getTime()) ? new Date(iso) : shifted;
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = parseServerLocal(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString("en-IN", {
     day: "numeric",
@@ -26,28 +39,31 @@ export function formatDateTime(iso: string | null | undefined): string {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
+    timeZone: "Asia/Kolkata", // everyone reads the same IST wall clock
   });
 }
 
 export function formatTime(iso: string | null | undefined): string {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = parseServerLocal(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleTimeString("en-IN", {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
+    timeZone: "Asia/Kolkata",
   });
 }
 
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = parseServerLocal(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("en-IN", {
     weekday: "short",
     day: "numeric",
     month: "short",
+    timeZone: "Asia/Kolkata",
   });
 }
 

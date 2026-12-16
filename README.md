@@ -37,11 +37,21 @@ The backend must be running on `http://localhost:8080` (see the backend repo's R
 
 ### Environment
 
-Copy `.env.example` to `.env` to override the API origin (defaults to the local backend):
+The API defaults to **same-origin**: with `VITE_API_URL` unset (or empty),
+requests go to `/api/...` and the socket to `/ws` — the Vite dev server proxies
+both to `http://localhost:8080`, and a production deployment should proxy
+`/api` + `/ws` to the backend the same way (nginx, platform router, …).
+
+Copy `.env.example` to `.env.local` only when the API is on a **different
+origin**, e.g.:
 
 ```
-VITE_API_URL=http://localhost:8080
+VITE_API_URL=http://localhost:8081
 ```
+
+Alternatively set `VITE_API_URL` at build time. Never ship a build with
+`VITE_API_URL` pointing at `http://localhost:...` — every visitor's browser
+would try to reach their own machine.
 
 ### Accounts
 

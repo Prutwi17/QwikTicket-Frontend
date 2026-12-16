@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import PriceBreakdown from "../components/PriceBreakdown";
 import { useSeatLock } from "../context/SeatLockContext";
-import { api, statusOf } from "../lib/api";
+import { api, messageOf, statusOf } from "../lib/api";
 import { formatINR, uuid } from "../lib/format";
 import {
+  closeRazorpayCheckout,
   fetchPaymentConfig,
   openRazorpayCheckout,
 } from "../lib/razorpay";
@@ -31,7 +32,10 @@ export default function Checkout() {
 
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [quoting, setQuoting] = useState(true);
-  const [razorpayOn, setRazorpayOn] = useState(false);
+  /* Defaults to Razorpay: only an explicit `razorpayConfigured === false` from
+     the server may select the built-in gateway — a failed config probe must
+     never silently fall through to a fake `outcome: "SUCCESS"` payment. */
+  const [razorpayOn, setRazorpayOn] = useState(true);
   const [method, setMethod] = useState<PaymentMethod>("UPI");
   const [simulateFailure, setSimulateFailure] = useState(false);
   const [paying, setPaying] = useState(false);
@@ -42,19 +46,24 @@ export default function Checkout() {
 
   /** One key per checkout attempt: retries must not create a second booking. */
   const idempotencyKey = useRef(uuid());
-  /** Set when the hold is intentionally handed to the booking (or abandoned). */
+  /** Set when the hold is intentionally handed to the booking (or returned to seat map). */
   const doneRef = useRef(false);
+  /** Set once POST /api/bookings created a PENDING_PAYMENT booking — hold cannot be client-deleted. */
+  const pendingBookingRef = useRef(false);
+  /** Set when the page unmounts mid-payment — a late dismissal stays silent. */
+  const abandonedRef = useRef(false);
 
   /* No hold (expired, or navigated here directly) → back to the seat map.
-     Skipped once the flow has already resolved (paid or hold surrendered). */
+     Skipped once the flow has already resolved or a PENDING_PAYMENT booking exists. */
   useEffect(() => {
-    if (doneRef.current) return;
+    if (doneRef.current || pendingBookingRef.current) return;
     if (!hold || hold.showId !== showId) {
       navigate(`/shows/${showId}/seats`, { replace: true });
     }
   }, [hold, showId, navigate]);
 
-  /* Which gateway this server can actually talk to. */
+  /* Which gateway this server can actually talk to. On probe failure the
+     Razorpay default stands (see `razorpayOn`). */
   useEffect(() => {
     let cancelled = false;
     fetchPaymentConfig()
@@ -65,7 +74,7 @@ export default function Checkout() {
         }
       })
       .catch(() => {
-        /* the built-in gateway is the safe default */
+        /* probe failed — keep the Razorpay default */
       });
     return () => {
       cancelled = true;
@@ -93,10 +102,13 @@ export default function Checkout() {
     };
   }, [showId, seatIdKey, seatIds]);
 
-  /* Abandoning checkout (without paying) releases the hold. */
+  /* Abandoning checkout (without paying or returning to seats) releases the hold
+     and dismisses any open Razorpay modal — its late `resolve(null)` must not toast. */
   useEffect(() => {
     return () => {
-      if (!doneRef.current) void lock.clear();
+      abandonedRef.current = true;
+      closeRazorpayCheckout();
+      if (!doneRef.current && !pendingBookingRef.current) void lock.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -110,9 +122,12 @@ export default function Checkout() {
         { showId, seatIds, lockToken: hold.lockToken },
         { headers: { "Idempotency-Key": idempotencyKey.current } },
       );
+      if (booking.status === "PENDING_PAYMENT") {
+        pendingBookingRef.current = true;
+      }
 
       let payload: Record<string, unknown>;
-      if (method === "RAZORPAY") {
+      if (razorpayOn) {
         /* 1) server prices and creates the Razorpay order */
         const { data: order } = await api.post<RazorpayOrderDto>(
           `/api/bookings/${booking.bookingRef}/razorpay-order`,
@@ -128,8 +143,11 @@ export default function Checkout() {
           prefill: {},
         });
         if (!handler) {
-          /* modal dismissed — booking stays PENDING_PAYMENT, hold stays live */
-          toast.info("Payment cancelled. Your seats are still reserved.", "Checkout");
+          /* modal dismissed — booking stays PENDING_PAYMENT, hold stays live.
+             Silent when the page itself went away (cleanup closed the modal). */
+          if (!abandonedRef.current) {
+            toast.info("Payment cancelled. Your seats are still reserved.", "Checkout");
+          }
           return;
         }
         /* 3) server verifies the signature before confirming */
@@ -140,12 +158,15 @@ export default function Checkout() {
           razorpaySignature: handler.razorpay_signature,
         };
       } else {
+        /* Built-in gateway — only reachable when the server explicitly said
+           `razorpayConfigured === false`. */
         payload = { method, outcome: simulateFailure ? "FAILURE" : "SUCCESS" };
       }
 
       const { data: confirmed } = await api.post<BookingDetailDto>(
         `/api/bookings/${booking.bookingRef}/pay`,
         payload,
+        { skipErrorToast: true },
       );
 
       if (confirmed.status === "CONFIRMED") {
@@ -163,16 +184,19 @@ export default function Checkout() {
     } catch (err) {
       const status = statusOf(err);
       if (status === 409) {
-        // Seat contention or an expired hold: the seat map has the truth.
-        toast.error("Those seats are no longer available — pick them again.", "Seats changed");
+        // Seat contention or an expired hold: surface the server's message (which includes
+        // any automatic refund notice) and return to the seat map.
+        toast.error(
+          messageOf(err) ?? "Those seats are no longer available — pick them again.",
+          "Seats changed",
+        );
         doneRef.current = true;
         await lock.clear();
         navigate(`/shows/${showId}/seats`, { replace: true });
         return;
       }
-      if (status !== 401) {
-        /* the axios layer already toasted the server's message */
-      }
+      // Surface the error whether from Razorpay script load or the /pay call.
+      toast.error(messageOf(err) ?? "Payment could not be completed.", "Payment failed");
     } finally {
       setPaying(false);
     }
@@ -184,7 +208,13 @@ export default function Checkout() {
 
   return (
     <div className="page-narrow">
-      <Link className="small faint" to={`/shows/${showId}/seats`}>
+      <Link
+        className="small faint"
+        to={`/shows/${showId}/seats`}
+        onClick={() => {
+          doneRef.current = true;
+        }}
+      >
         ← Back to seat map
       </Link>
       <h1 style={{ marginTop: "0.6rem" }}>Checkout</h1>
@@ -257,6 +287,7 @@ export default function Checkout() {
 
         <PriceBreakdown
           heading="Order summary"
+          ticketCount={seatIds.length}
           ticketSubtotal={quote?.ticketSubtotal ?? "0"}
           convenienceFee={quote?.convenienceFee ?? "0"}
           convenienceFeeNote={quote?.convenienceFeeNote}
@@ -279,7 +310,7 @@ export default function Checkout() {
               onClick={() => void pay()}
             >
               {paying
-                ? method === "RAZORPAY"
+                ? razorpayOn
                   ? "Opening Razorpay…"
                   : "Processing…"
                 : `Pay ${formatINR(quote?.total)}`}

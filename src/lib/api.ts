@@ -3,8 +3,10 @@ import type { ApiErrorBody, AuthResponse } from "../types/api";
 import { clearSession, loadSession, notifyAuthExpired, saveSession } from "./session";
 import { toastBus } from "./toastBus";
 
-/** Base URL comes from VITE_API_URL (see .env.example). */
-export const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:8080").replace(/\/+$/, "");
+/** Base URL comes from VITE_API_URL (see .env.example). Empty = same-origin:
+ *  relative paths (/api/...) then go straight through, served either by the
+ *  dev proxy or by whatever proxies /api + /ws in production. */
+export const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 declare module "axios" {
   export interface AxiosRequestConfig {
@@ -48,9 +50,19 @@ async function refreshAccessToken(): Promise<string | null> {
     );
     saveSession(res.data);
     return res.data.accessToken;
-  } catch {
-    clearSession();
-    return null;
+  } catch (err) {
+    // Only a definitive rejection from the auth server invalidates the session;
+    // a transient network failure / 5xx must not destroy a valid refresh token.
+    if (
+      axios.isAxiosError(err) &&
+      err.response &&
+      err.response.status >= 400 &&
+      err.response.status < 500
+    ) {
+      clearSession();
+      return null;
+    }
+    throw err; // caller fails this one request, session intact
   }
 }
 
@@ -74,9 +86,20 @@ api.interceptors.response.use(
 
     if (status === 401 && config && !config._retried && !isAuthEndpoint) {
       config._retried = true;
-      refreshInFlight = refreshInFlight ?? refreshAccessToken();
-      const token = await refreshInFlight;
-      refreshInFlight = null;
+      if (!refreshInFlight) {
+        refreshInFlight = refreshAccessToken().finally(() => {
+          refreshInFlight = null;
+        });
+      }
+      let token: string | null = null;
+      let refreshErrored = false;
+      try {
+        token = await refreshInFlight;
+      } catch {
+        // Transient refresh failure (network/5xx): the session survives —
+        // only a definitive 4xx clears it inside refreshAccessToken.
+        refreshErrored = true;
+      }
       if (token) {
         // The retry still carries the Authorization header that was attached when
         // the request was first built, and the request interceptor deliberately
@@ -84,6 +107,15 @@ api.interceptors.response.use(
         // applied here, or the retry sends the expired token again.
         config.headers.Authorization = `Bearer ${token}`;
         return api.request(config);
+      }
+
+      if (refreshErrored) {
+        // Couldn't confirm anything about the session — fail this one request
+        // without logging the user out.
+        if (!config.skipErrorToast) {
+          toastBus.push({ message: "Could not refresh your session. Please try again.", type: "error" });
+        }
+        return Promise.reject(error);
       }
 
       // Refresh failed: drop the session and let the app prompt for login.

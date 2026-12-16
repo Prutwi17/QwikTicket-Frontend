@@ -44,6 +44,7 @@ function applyEvent(prev: SeatMapResponse, ev: SeatEvent): SeatMapResponse {
 export default function SeatMapPage() {
   const { showId: showIdParam } = useParams();
   const showId = Number(showIdParam);
+  const validShowId = Number.isInteger(showId) && showId > 0;
   const navigate = useNavigate();
   const { user } = useAuth();
   const lock = useSeatLock();
@@ -63,19 +64,23 @@ export default function SeatMapPage() {
   /* ---------------- seat map loading + refresh ---------------- */
 
   const loadMap = useCallback(() => {
+    if (!validShowId) {
+      setError("This show no longer exists.");
+      return Promise.resolve(null);
+    }
     return api
-      .get<SeatMapResponse>(`/api/shows/${showId}/seats`)
+      .get<SeatMapResponse>(`/api/shows/${showId}/seats`, { skipErrorToast: true })
       .then(({ data }) => {
         setMap(data);
         setError(null);
         return data;
       })
       .catch((err: unknown) => {
-        if (statusOf(err) === 404) setError("This show no longer exists.");
+        if (statusOf(err) === 404 || statusOf(err) === 400) setError("This show no longer exists.");
         else setError("Could not load the seat map. Retrying…");
         return null;
       });
-  }, [showId]);
+  }, [showId, validShowId]);
 
   useEffect(() => {
     setMap(null);
@@ -87,19 +92,20 @@ export default function SeatMapPage() {
   /* ---------------- real-time: WS first, polling as fallback ---------------- */
 
   useEffect(() => {
+    if (!validShowId) return;
     const handle = subscribeSeats(
       showId,
       (ev) => setMap((prev) => (prev ? applyEvent(prev, ev) : prev)),
       (connected) => setLive(connected),
     );
     return () => handle.close();
-  }, [showId]);
+  }, [showId, validShowId]);
 
   useEffect(() => {
-    if (live) return; // socket is delivering; polling would just add noise
+    if (live || !validShowId) return; // socket is delivering; polling would just add noise
     const timer = window.setInterval(() => void loadMap(), POLL_MS);
     return () => window.clearInterval(timer);
-  }, [live, loadMap]);
+  }, [live, loadMap, validShowId]);
 
   /* ---------------- restore an existing hold for this show ---------------- */
 
@@ -123,6 +129,7 @@ export default function SeatMapPage() {
     if (next.has(seat.seatId)) next.delete(seat.seatId);
     else next.add(seat.seatId);
     setSelected(next);
+    setQuote(null);
 
     if (next.size === 0) {
       await lock.clear();
@@ -145,11 +152,12 @@ export default function SeatMapPage() {
       }
       syncErrorRef.current = false;
     } catch {
-      if (!syncErrorRef.current) {
-        syncErrorRef.current = true;
-        toast.error("Could not reserve those seats. Please try again.", "Reservation failed");
+      const current = holdRef.current;
+      if (current && current.showId === showId) {
+        setSelected(new Set(current.seatIds));
+      } else {
+        setSelected(new Set());
       }
-      setSelected(new Set());
       await loadMap();
     }
   };
@@ -165,17 +173,26 @@ export default function SeatMapPage() {
 
   const seatIdKey = useMemo(() => [...selected].sort((a, b) => a - b).join(","), [selected]);
 
+  /** Bumped per quote request so a slow older response can't overwrite a newer one. */
+  const quoteReqRef = useRef(0);
+
   useEffect(() => {
+    const reqId = (quoteReqRef.current += 1);
     if (!seatIdKey) {
       setQuote(null);
       return;
     }
+    setQuote(null);
     const seatIds = seatIdKey.split(",").map(Number);
     const timer = window.setTimeout(() => {
       api
         .post<QuoteResponse>("/api/pricing/quote", { showId, seatIds })
-        .then(({ data }) => setQuote(data))
-        .catch(() => setQuote(null));
+        .then(({ data }) => {
+          if (reqId === quoteReqRef.current) setQuote(data);
+        })
+        .catch(() => {
+          if (reqId === quoteReqRef.current) setQuote(null);
+        });
     }, 220);
     return () => window.clearTimeout(timer);
   }, [seatIdKey, showId]);
@@ -291,6 +308,7 @@ export default function SeatMapPage() {
           <SeatGrid
             rows={map.rows}
             aisleAfterSeat={map.aisleAfterSeat ?? null}
+            syncedAt={map.serverTime}
             selectedIds={selected}
             onToggle={(seat) => void toggleSeat(seat)}
             busy={lock.busy}

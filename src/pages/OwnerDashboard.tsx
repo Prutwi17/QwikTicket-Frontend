@@ -95,9 +95,18 @@ function PolicyForm({ theatre, onSaved }: { theatre: TheatreDto; onSaved: () => 
     cancellationFeePct: String(theatre.cancellationFeePct ?? 0),
   });
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const bad = Object.values(policy).some(
+      (v) => v.trim() === "" || !Number.isFinite(Number(v)) || Number(v) < 0,
+    );
+    if (bad) {
+      setError("Every field needs a non-negative number — nothing was saved.");
+      return;
+    }
+    setError(null);
     setBusy(true);
     try {
       await api.put(`/api/owner/theatres/${theatre.id}/policy`, {
@@ -125,7 +134,10 @@ function PolicyForm({ theatre, onSaved }: { theatre: TheatreDto; onSaved: () => 
         min={0}
         step={step}
         value={policy[key]}
-        onChange={(e) => setPolicy((prev) => ({ ...prev, [key]: e.target.value }))}
+        onChange={(e) => {
+          setError(null);
+          setPolicy((prev) => ({ ...prev, [key]: e.target.value }));
+        }}
       />
     </div>
   );
@@ -141,6 +153,7 @@ function PolicyForm({ theatre, onSaved }: { theatre: TheatreDto; onSaved: () => 
         {field("cancellationCutoffMinutes", "Cancellation cutoff (min before show)", "1")}
         {field("cancellationFeePct", "Cancellation fee %")}
       </div>
+      {error && <div className="error-banner" style={{ marginBottom: "0.75rem" }}>{error}</div>}
       <button className="btn btn-primary" type="submit" disabled={busy}>
         {busy ? "Saving…" : "Save policy"}
       </button>
@@ -219,8 +232,9 @@ function ScreenForm({ theatreId, onDone }: { theatreId: number; onDone: () => vo
   );
 }
 
-function TheatresTab({ refreshKey }: { refreshKey: number }) {
+function TheatresTab({ refreshKey, onChanged }: { refreshKey: number; onChanged: () => void }) {
   const [theatres, setTheatres] = useState<TheatreDto[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -228,12 +242,25 @@ function TheatresTab({ refreshKey }: { refreshKey: number }) {
   const [addingScreenFor, setAddingScreenFor] = useState<number | null>(null);
 
   const load = useCallback(() => {
+    let cancelled = false;
     setLoading(true);
     api
       .get<TheatreDto[]>("/api/owner/theatres")
-      .then(({ data }) => setTheatres(data))
-      .catch(() => setTheatres([]))
-      .finally(() => setLoading(false));
+      .then(({ data }) => {
+        if (!cancelled) {
+          setTheatres(data);
+          setError(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not load your cinemas.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => load(), [load, refreshKey]);
@@ -276,9 +303,11 @@ function TheatresTab({ refreshKey }: { refreshKey: number }) {
         </button>
       </div>
 
-      {adding && <TheatreForm onDone={() => { setAdding(false); load(); }} />}
+      {adding && <TheatreForm onDone={() => { setAdding(false); load(); onChanged(); }} />}
 
-      {theatres.length === 0 && !adding ? (
+      {error ? (
+        <div className="error-banner">{error}</div>
+      ) : theatres.length === 0 && !adding ? (
         <div className="empty">
           <h3>No cinemas yet</h3>
           <p className="muted">Register your theatre — once approved you can add screens and publish shows.</p>
@@ -309,7 +338,7 @@ function TheatresTab({ refreshKey }: { refreshKey: number }) {
 
             {editingId === t.id && (
               <div style={{ padding: "0 1.1rem 1.1rem" }}>
-                <PolicyForm theatre={t} onSaved={() => { setEditingId(null); load(); }} />
+                <PolicyForm theatre={t} onSaved={() => { setEditingId(null); load(); onChanged(); }} />
               </div>
             )}
 
@@ -346,6 +375,8 @@ function TheatresTab({ refreshKey }: { refreshKey: number }) {
                   <ScreenForm theatreId={t.id} onDone={() => {
                     setAddingScreenFor(null);
                     void fetchScreens(t.id);
+                    load();
+                    onChanged();
                   }} />
                 ) : (
                   <button className="btn btn-ghost btn-sm" style={{ marginTop: "0.75rem" }} onClick={() => setAddingScreenFor(t.id)}>
@@ -373,6 +404,7 @@ function ShowsTab({ theatres }: { theatres: TheatreDto[] }) {
   const [movies, setMovies] = useState<MovieDto[]>([]);
   const [screens, setScreens] = useState<ScreenDto[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [form, setForm] = useState({ movieId: "", screenId: "", startTime: "", basePrice: "200" });
   const [busy, setBusy] = useState(false);
@@ -382,29 +414,51 @@ function ShowsTab({ theatres }: { theatres: TheatreDto[] }) {
   }, [theatres, theatreId]);
 
   useEffect(() => {
+    let cancelled = false;
     api.get<MovieDto[]>("/api/movies", { params: { phase: "ALL" } })
-      .then(({ data }) => setMovies(data))
-      .catch(() => setMovies([]));
+      .then(({ data }) => { if (!cancelled) setMovies(data); })
+      .catch(() => { if (!cancelled) setMovies([]); });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const load = useCallback(() => {
     if (theatreId === null) return;
+    let cancelled = false;
     setLoading(true);
     api
       .get<ShowDto[]>("/api/owner/shows", { params: { theatreId, date } })
-      .then(({ data }) => setShows(data))
-      .catch(() => setShows([]))
-      .finally(() => setLoading(false));
+      .then(({ data }) => {
+        if (!cancelled) {
+          setShows(data);
+          setError(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not load shows.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [theatreId, date]);
 
   useEffect(() => load(), [load]);
 
   useEffect(() => {
     if (theatreId === null) return;
+    let cancelled = false;
+    setForm((f) => ({ ...f, screenId: "" }));
     api
       .get<ScreenDto[]>(`/api/owner/theatres/${theatreId}/screens`)
-      .then(({ data }) => setScreens(data))
-      .catch(() => setScreens([]));
+      .then(({ data }) => { if (!cancelled) setScreens(data); })
+      .catch(() => { if (!cancelled) setScreens([]); });
+    return () => {
+      cancelled = true;
+    };
   }, [theatreId]);
 
   const createShow = async (e: React.FormEvent) => {
@@ -422,7 +476,7 @@ function ShowsTab({ theatres }: { theatres: TheatreDto[] }) {
         basePrice: Number(form.basePrice),
       });
       toast.success("Show scheduled.", "Published");
-      setForm({ ...form, startTime: "" });
+      setForm((f) => ({ ...f, startTime: "" }));
       load();
     } catch {
       /* toasted */
@@ -434,7 +488,7 @@ function ShowsTab({ theatres }: { theatres: TheatreDto[] }) {
   const cancelShow = async (id: number) => {
     try {
       await api.post(`/api/owner/shows/${id}/cancel`);
-      toast.success("Show cancelled — seats are available again.", "Cancelled");
+      toast.success("Show cancelled — confirmed bookings have been refunded.", "Cancelled");
       load();
     } catch {
       /* toasted */
@@ -502,6 +556,8 @@ function ShowsTab({ theatres }: { theatres: TheatreDto[] }) {
 
       {loading ? (
         <div className="loading-block"><span className="spinner" /> Loading shows…</div>
+      ) : error ? (
+        <div className="error-banner">{error}</div>
       ) : shows.length === 0 ? (
         <div className="empty"><h3>No shows on this date</h3></div>
       ) : (
@@ -552,6 +608,7 @@ function SalesTab({ theatres }: { theatres: TheatreDto[] }) {
   const [theatreId, setTheatreId] = useState<number | null>(theatres[0]?.id ?? null);
   const [bookings, setBookings] = useState<BookingDetailDto[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (theatres.length > 0 && theatreId === null) setTheatreId(theatres[0]!.id);
@@ -563,10 +620,21 @@ function SalesTab({ theatres }: { theatres: TheatreDto[] }) {
     setLoading(true);
     api
       .get<BookingDetailDto[]>(`/api/owner/theatres/${theatreId}/bookings`)
-      .then(({ data }) => { if (!cancelled) setBookings(data); })
-      .catch(() => { if (!cancelled) setBookings([]); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+      .then(({ data }) => {
+        if (!cancelled) {
+          setBookings(data);
+          setError(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not load sales.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [theatreId]);
 
   const confirmed = bookings.filter((b) => b.status === "CONFIRMED");
@@ -604,6 +672,8 @@ function SalesTab({ theatres }: { theatres: TheatreDto[] }) {
 
       {loading ? (
         <div className="loading-block"><span className="spinner" /> Loading sales…</div>
+      ) : error ? (
+        <div className="error-banner">{error}</div>
       ) : bookings.length === 0 ? (
         <div className="empty"><h3>No bookings yet</h3><p className="muted">Sold tickets appear here in real time.</p></div>
       ) : (
@@ -642,8 +712,9 @@ function SalesTab({ theatres }: { theatres: TheatreDto[] }) {
 /* Admin tab                                                           */
 /* ------------------------------------------------------------------ */
 
-function AdminTab() {
+function AdminTab({ onChanged }: { onChanged: () => void }) {
   const [pending, setPending] = useState<TheatreDto[]>([]);
+  const [pendingError, setPendingError] = useState<string | null>(null);
   const [movie, setMovie] = useState({
     title: "",
     durationMinutes: "",
@@ -652,15 +723,20 @@ function AdminTab() {
     certificate: "",
     rating: "",
     posterUrl: "",
+    backdropUrl: "",
+    trailerUrl: "",
+    releaseDate: "",
     description: "",
-    phase: "NOW_SHOWING",
   });
   const [busy, setBusy] = useState(false);
 
   const loadPending = useCallback(() => {
     api.get<TheatreDto[]>("/api/admin/theatres/pending")
-      .then(({ data }) => setPending(data))
-      .catch(() => setPending([]));
+      .then(({ data }) => {
+        setPending(data);
+        setPendingError(null);
+      })
+      .catch(() => setPendingError("Could not load pending approvals."));
   }, []);
 
   useEffect(() => loadPending(), [loadPending]);
@@ -670,6 +746,7 @@ function AdminTab() {
       await api.post(`/api/admin/theatres/${id}/${approve ? "approve" : "reject"}`);
       toast.success(approve ? "Cinema approved." : "Cinema rejected.", "Done");
       loadPending();
+      onChanged();
     } catch {
       /* toasted */
     }
@@ -689,10 +766,25 @@ function AdminTab() {
         certificate: movie.certificate || undefined,
         rating: movie.rating ? Number(movie.rating) : undefined,
         posterUrl: movie.posterUrl || undefined,
+        backdropUrl: movie.backdropUrl || undefined,
+        trailerUrl: movie.trailerUrl || undefined,
+        releaseDate: movie.releaseDate || undefined,
         active: true,
       });
       toast.success("Movie added to the catalogue.", movie.title);
-      setMovie({ ...movie, title: "", durationMinutes: "", genres: "", languages: "", rating: "", posterUrl: "", description: "" });
+      setMovie({
+        title: "",
+        durationMinutes: "",
+        genres: "",
+        languages: "",
+        certificate: "",
+        rating: "",
+        posterUrl: "",
+        backdropUrl: "",
+        trailerUrl: "",
+        releaseDate: "",
+        description: "",
+      });
     } catch {
       /* toasted */
     } finally {
@@ -703,7 +795,9 @@ function AdminTab() {
   return (
     <div>
       <h2>Pending cinema approvals</h2>
-      {pending.length === 0 ? (
+      {pendingError ? (
+        <div className="error-banner">{pendingError}</div>
+      ) : pending.length === 0 ? (
         <div className="empty"><h3>Nothing to review</h3><p className="muted">New cinema registrations land here.</p></div>
       ) : (
         pending.map((t) => (
@@ -751,6 +845,18 @@ function AdminTab() {
             <label className="label">Poster URL</label>
             <input className="input" value={movie.posterUrl} onChange={(e) => setMovie({ ...movie, posterUrl: e.target.value })} />
           </div>
+          <div className="field">
+            <label className="label">Backdrop URL</label>
+            <input className="input" value={movie.backdropUrl} onChange={(e) => setMovie({ ...movie, backdropUrl: e.target.value })} />
+          </div>
+          <div className="field">
+            <label className="label">Trailer URL</label>
+            <input className="input" value={movie.trailerUrl} onChange={(e) => setMovie({ ...movie, trailerUrl: e.target.value })} />
+          </div>
+          <div className="field">
+            <label className="label">Release date</label>
+            <input className="input" type="date" value={movie.releaseDate} onChange={(e) => setMovie({ ...movie, releaseDate: e.target.value })} />
+          </div>
         </div>
         <div className="field">
           <label className="label">Description</label>
@@ -773,12 +879,16 @@ export default function OwnerDashboard() {
   const isAdmin = user?.role === "ADMIN";
   const [tab, setTab] = useState<Tab>("theatres");
   const [theatres, setTheatres] = useState<TheatreDto[]>([]);
+  const [theatresError, setTheatresError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     api.get<TheatreDto[]>("/api/owner/theatres")
-      .then(({ data }) => setTheatres(data))
-      .catch(() => setTheatres([]));
+      .then(({ data }) => {
+        setTheatres(data);
+        setTheatresError(null);
+      })
+      .catch(() => setTheatresError("Could not load your cinemas."));
   }, [refreshKey]);
 
   const tabs: { key: Tab; label: string }[] = [
@@ -800,6 +910,10 @@ export default function OwnerDashboard() {
         </button>
       </div>
 
+      {theatresError && tab !== "theatres" && (
+        <div className="error-banner" style={{ marginTop: "1rem" }}>{theatresError}</div>
+      )}
+
       <div className="tabs" style={{ marginTop: "1.25rem" }}>
         {tabs.map((t) => (
           <button
@@ -813,10 +927,10 @@ export default function OwnerDashboard() {
         ))}
       </div>
 
-      {tab === "theatres" && <TheatresTab refreshKey={refreshKey} />}
+      {tab === "theatres" && <TheatresTab refreshKey={refreshKey} onChanged={() => setRefreshKey((n) => n + 1)} />}
       {tab === "shows" && <ShowsTab theatres={theatres} />}
       {tab === "sales" && <SalesTab theatres={theatres} />}
-      {tab === "admin" && isAdmin && <AdminTab />}
+      {tab === "admin" && isAdmin && <AdminTab onChanged={() => setRefreshKey((n) => n + 1)} />}
     </div>
   );
 }

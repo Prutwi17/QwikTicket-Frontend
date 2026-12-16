@@ -1,22 +1,21 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { messageOf } from "../lib/api";
 
-const ACCOUNTS = [
-  { label: "Customer", email: "user@qwikticket.dev", password: "user1234" },
-  { label: "Cinema owner", email: "owner@qwikticket.dev", password: "owner1234" },
-  // No admin quick-fill: the admin account has no default password (it is
-  // created from ADMIN_PASSWORD on first boot), so a prefilled button would
-  // advertise a credential that should not exist.
-];
+type RolePick = "CUSTOMER" | "OWNER";
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? "/";
+  const explicitFrom = (location.state as { from?: string } | null)?.from;
 
+  const roleLabelId = useId();
+  const emailId = useId();
+  const passwordId = useId();
+
+  const [role, setRole] = useState<RolePick>("CUSTOMER");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,8 +27,11 @@ export default function Login() {
     setBusy(true);
     setError(null);
     try {
-      await login(email.trim(), password);
-      navigate(from, { replace: true });
+      const signedIn = await login(email.trim(), password);
+      const target =
+        explicitFrom ??
+        (signedIn.role === "OWNER" || signedIn.role === "ADMIN" ? "/owner" : "/");
+      navigate(target, { replace: true });
     } catch (err) {
       setError(messageOf(err) ?? "Sign in failed. Check your credentials.");
     } finally {
@@ -40,28 +42,76 @@ export default function Login() {
   return (
     <div className="auth-card">
       <h1>Welcome back</h1>
-      <p className="muted">Sign in to book tickets.</p>
+      <p className="muted">
+        {role === "OWNER"
+          ? "Sign in to manage theatres, screens, and shows."
+          : "Sign in to book tickets."}
+      </p>
 
-      {error && <div className="error-banner" style={{ marginBottom: "1rem" }}>{error}</div>}
+      {error && (
+        <div className="error-banner" style={{ marginBottom: "1rem" }}>
+          {error}
+        </div>
+      )}
 
       <form onSubmit={(e) => void submit(e)}>
         <div className="field">
-          <label className="label" htmlFor="email">Email</label>
+          <span className="label" id={roleLabelId}>
+            I am a…
+          </span>
+          <div className="row" role="group" aria-labelledby={roleLabelId} style={{ gap: "0.5rem" }}>
+            <button
+              type="button"
+              className={`date-chip${role === "CUSTOMER" ? " active" : ""}`}
+              style={{ flex: 1 }}
+              aria-pressed={role === "CUSTOMER"}
+              onClick={() => setRole("CUSTOMER")}
+            >
+              <div className="dnum" style={{ fontSize: "1rem" }}>
+                Moviegoer
+              </div>
+              <div className="dow">Book tickets</div>
+            </button>
+            <button
+              type="button"
+              className={`date-chip${role === "OWNER" ? " active" : ""}`}
+              style={{ flex: 1 }}
+              aria-pressed={role === "OWNER"}
+              onClick={() => setRole("OWNER")}
+            >
+              <div className="dnum" style={{ fontSize: "1rem" }}>
+                Cinema owner
+              </div>
+              <div className="dow">Manage my theatre</div>
+            </button>
+          </div>
+        </div>
+
+        <div className="field">
+          <label className="label" htmlFor={emailId}>
+            Email
+          </label>
           <input
-            id="email"
+            id={emailId}
             className="input"
             type="email"
-            autoComplete="email"
+            autoComplete="username"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
           />
         </div>
+
         <div className="field">
-          <label className="label" htmlFor="password">Password</label>
+          <label className="label" htmlFor={passwordId}>
+            Password
+          </label>
           <input
-            id="password"
+            id={passwordId}
             className="input"
             type="password"
             autoComplete="current-password"
@@ -72,6 +122,7 @@ export default function Login() {
             placeholder="••••••••"
           />
         </div>
+
         <button className="btn btn-primary btn-block btn-lg" type="submit" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
@@ -80,25 +131,6 @@ export default function Login() {
       <p className="small muted center" style={{ marginTop: "1rem" }}>
         No account? <Link to="/register">Create one</Link>
       </p>
-
-      <div className="info-box">
-        <strong>Quick sign-in</strong> — click to fill:
-        <div className="row" style={{ flexWrap: "wrap", gap: "0.4rem", marginTop: "0.4rem" }}>
-          {ACCOUNTS.map((d) => (
-            <button
-              key={d.email}
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                setEmail(d.email);
-                setPassword(d.password);
-              }}
-            >
-              {d.label}
-            </button>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type TouchEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api } from "../lib/api";
+import { useCity } from "../context/CityContext";
+import { api, messageOf } from "../lib/api";
 import { formatDuration, splitList } from "../lib/format";
 import type { MovieDto, MoviePhase } from "../types/api";
 
@@ -439,9 +440,24 @@ function HomeSkeleton() {
 
 /* ---------------------------------------------------------------- page */
 
+type SortKey = "newest" | "rating" | "title";
+
+/** Genres hidden from the filter chip bar (all movies still remain in the catalog). */
+const HIDDEN_FILTER_GENRES = new Set(["family", "thriller"]);
+/** Languages shown in the language filter selector. */
+const ALLOWED_FILTER_LANGUAGES = new Set(["hindi", "english", "japanese"]);
+
 export default function Home() {
   const [params, setParams] = useSearchParams();
-  const phase = (params.get("phase") as MoviePhase) || "NOW_SHOWING";
+  const phaseParam = params.get("phase");
+  const phase = PHASES.find((p) => p.key === phaseParam)?.key ?? "NOW_SHOWING";
+
+  const { city, setCity, searchQuery, setSearchQuery } = useCity();
+  const [genre, setGenre] = useState("");
+  const [language, setLanguage] = useState("");
+  const [sortBy, setSortBy] = useState<SortKey>("newest");
+  const langSelectId = useId();
+  const sortSelectId = useId();
 
   const [nowShowing, setNowShowing] = useState<MovieDto[]>([]);
   const [upcoming, setUpcoming] = useState<MovieDto[]>([]);
@@ -456,7 +472,9 @@ export default function Home() {
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      api.get<MovieDto[]>("/api/movies", { params: { phase: "NOW_SHOWING" } }),
+      api.get<MovieDto[]>("/api/movies", {
+        params: { phase: "NOW_SHOWING", city: city || undefined },
+      }),
       api.get<MovieDto[]>("/api/movies", { params: { phase: "COMING_SOON" } }),
     ])
       .then(([shows, soon]) => {
@@ -465,7 +483,7 @@ export default function Home() {
         setUpcoming(soon.data);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load movies.");
+        if (!cancelled) setError(messageOf(err) ?? "Failed to load movies.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -473,21 +491,23 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [city]);
 
-  /* Re-fetch the grid whenever a tab changes (?phase=...). */
+  /* Re-fetch the grid whenever tab or city changes. */
   useEffect(() => {
     let cancelled = false;
     setGridLoading(true);
     setGridError(null);
     api
-      .get<MovieDto[]>("/api/movies", { params: { phase } })
+      .get<MovieDto[]>("/api/movies", {
+        params: { phase, city: city || undefined },
+      })
       .then(({ data }) => {
         if (!cancelled) setMovies(data);
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setGridError(err instanceof Error ? err.message : "Failed to load movies.");
+          setGridError(messageOf(err) ?? "Failed to load movies.");
         }
       })
       .finally(() => {
@@ -496,9 +516,9 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [phase]);
+  }, [phase, city]);
 
-  /* Newest first in "Now Showing"; rating order drives the spotlight + trending. */
+  /* Newest first in "Now Showing" & spotlight; rating order drives Trending Movies. */
   const newestFirst = useMemo(
     () =>
       [...nowShowing].sort(
@@ -515,9 +535,64 @@ export default function Home() {
     [nowShowing],
   );
   const slides = useMemo(
-    () => trending.filter((m) => m.backdropUrl).slice(0, 5),
-    [trending],
+    () => newestFirst.filter((m) => m.backdropUrl).slice(0, 5),
+    [newestFirst],
   );
+
+  const availableGenres = useMemo(() => {
+    const set = new Set<string>();
+    for (const m of movies) {
+      for (const g of splitList(m.genres)) {
+        if (!HIDDEN_FILTER_GENRES.has(g.toLowerCase())) set.add(g);
+      }
+    }
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [movies]);
+
+  const availableLanguages = useMemo(() => {
+    const set = new Set<string>();
+    for (const m of movies) {
+      for (const l of splitList(m.languages)) {
+        if (ALLOWED_FILTER_LANGUAGES.has(l.toLowerCase())) set.add(l);
+      }
+    }
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [movies]);
+
+  const filteredMovies = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = movies.filter((m) => {
+      if (q) {
+        const hay = `${m.title} ${m.genres ?? ""} ${m.languages ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (genre && !splitList(m.genres).some((g) => g.toLowerCase() === genre.toLowerCase())) {
+        return false;
+      }
+      if (language && !splitList(m.languages).some((l) => l.toLowerCase() === language.toLowerCase())) {
+        return false;
+      }
+      return true;
+    });
+    return list.sort((a, b) => {
+      if (sortBy === "rating") {
+        return (b.rating ?? 0) - (a.rating ?? 0) || a.title.localeCompare(b.title);
+      }
+      if (sortBy === "title") {
+        return a.title.localeCompare(b.title);
+      }
+      return (b.releaseDate ?? "").localeCompare(a.releaseDate ?? "") || a.title.localeCompare(b.title);
+    });
+  }, [movies, searchQuery, genre, language, sortBy]);
+
+  const hasFilters = Boolean(searchQuery.trim() || genre || language || city);
+  const resetAllFilters = () => {
+    setSearchQuery("");
+    setGenre("");
+    setLanguage("");
+    setCity("");
+    setSortBy("newest");
+  };
 
   if (loading) return <HomeSkeleton />;
   if (error) {
@@ -531,14 +606,39 @@ export default function Home() {
   return (
     <div className="home">
       {slides.length > 0 && <Spotlight slides={slides} />}
+
+      {city && nowShowing.length === 0 && (
+        <div className="container" style={{ marginTop: "1.5rem" }}>
+          <div className="city-empty-banner">
+            <div>
+              <strong>No active showtimes in {city} yet.</strong>{" "}
+              <span className="muted">
+                Browse upcoming releases below, or switch back to all cities.
+              </span>
+            </div>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCity("")}>
+              Show all cities
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="home-lanes container">
-        <Swimlane title="Now Showing" note="Fresh shows near you" movies={newestFirst} />
-        <Swimlane title="Trending Movies" note="Highest rated this week" movies={trending} />
+        <Swimlane
+          title="Now Showing"
+          note={city ? `Playing in ${city}` : "Fresh shows near you"}
+          movies={newestFirst}
+        />
+        <Swimlane
+          title="Trending Movies"
+          note={city ? `Top rated in ${city}` : "Highest rated this week"}
+          movies={trending}
+        />
         <Swimlane title="Upcoming Releases" note="Booking opens soon" movies={upcoming} />
       </div>
 
-      {/* previous tabbed Movies grid — Now showing / Coming soon / All movies */}
-      <div className="container page">
+      {/* Tabbed Movies catalog with genre, language, search & city filtering */}
+      <div className="container page" id="movies-catalog">
         <div className="section-title">
           <h2>Movies</h2>
           <div className="tabs" style={{ margin: 0, borderBottom: "none" }}>
@@ -555,6 +655,89 @@ export default function Home() {
           </div>
         </div>
 
+        <search className="catalog-toolbar" aria-label="Filter movies">
+          <div className="genre-strip" role="group" aria-label="Filter by genre">
+            <button
+              type="button"
+              className={`filter-pill${genre === "" ? " active" : ""}`}
+              aria-pressed={genre === ""}
+              onClick={() => setGenre("")}
+            >
+              All genres
+            </button>
+            {availableGenres.map((g) => {
+              const active = genre === g;
+              return (
+                <button
+                  key={g}
+                  type="button"
+                  className={`filter-pill${active ? " active" : ""}`}
+                  aria-pressed={active}
+                  onClick={() => setGenre(active ? "" : g)}
+                >
+                  {g}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="catalog-controls">
+            <div className="catalog-select-group">
+              <label htmlFor={langSelectId} className="visually-hidden">
+                Filter by language
+              </label>
+              <select
+                id={langSelectId}
+                name="language"
+                className="catalog-select"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+              >
+                <option value="">All languages</option>
+                {availableLanguages.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="catalog-select-group">
+              <label htmlFor={sortSelectId} className="visually-hidden">
+                Sort movies
+              </label>
+              <select
+                id={sortSelectId}
+                name="sort"
+                className="catalog-select"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortKey)}
+              >
+                <option value="newest">Newest first</option>
+                <option value="rating">Top rated</option>
+                <option value="title">Title A–Z</option>
+              </select>
+            </div>
+          </div>
+        </search>
+
+        <div className="catalog-status-bar">
+          <span className="small muted" role="status">
+            {gridLoading
+              ? "Loading movies…"
+              : `Showing ${filteredMovies.length} ${filteredMovies.length === 1 ? "movie" : "movies"}`}
+            {city ? ` · ${city}` : ""}
+            {genre ? ` · ${genre}` : ""}
+            {language ? ` · ${language}` : ""}
+            {searchQuery.trim() ? ` · “${searchQuery.trim()}”` : ""}
+          </span>
+          {hasFilters && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={resetAllFilters}>
+              Clear filters
+            </button>
+          )}
+        </div>
+
         {gridLoading ? (
           <div className="grid-movies">
             {Array.from({ length: 8 }).map((_, i) => (
@@ -563,14 +746,19 @@ export default function Home() {
           </div>
         ) : gridError ? (
           <div className="error-banner">{gridError}</div>
-        ) : movies.length === 0 ? (
+        ) : filteredMovies.length === 0 ? (
           <div className="empty">
-            <h3>No movies found</h3>
-            <p>Nothing is listed for this filter right now.</p>
+            <h3>No movies match your filters</h3>
+            <p className="muted">Try clearing the genre, language, city, or search filter.</p>
+            {hasFilters && (
+              <button type="button" className="btn btn-ghost" onClick={resetAllFilters}>
+                Reset all filters
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid-movies">
-            {movies.map((m) => (
+            {filteredMovies.map((m) => (
               <MovieCard key={m.id} movie={m} />
             ))}
           </div>

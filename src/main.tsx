@@ -2,6 +2,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
+import { CityProvider } from "./context/CityContext";
 import { SeatLockProvider } from "./context/SeatLockContext";
 import { ToastProvider } from "./context/ToastContext";
 import "./index.css";
@@ -15,9 +16,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <BrowserRouter>
     <ToastProvider>
       <AuthProvider>
-        <SeatLockProvider>
-          <App />
-        </SeatLockProvider>
+        <CityProvider>
+          <SeatLockProvider>
+            <App />
+          </SeatLockProvider>
+        </CityProvider>
       </AuthProvider>
     </ToastProvider>
   </BrowserRouter>,

@@ -12,6 +12,11 @@ interface Props {
   heading?: string;
   /** Per-seat lines, shown only when there is more than one seat. */
   seatLines?: SeatLine[];
+  /**
+   * Explicit ticket count for callers that don't have per-seat lines (checkout
+   * only holds seat ids). Falls back to `seatLines.length`, then 1.
+   */
+  ticketCount?: number;
   ticketSubtotal: string;
   convenienceFee: string;
   convenienceFeeNote?: string;
@@ -36,6 +41,7 @@ interface Props {
 export default function PriceBreakdown({
   heading = "Price details",
   seatLines,
+  ticketCount,
   ticketSubtotal,
   convenienceFee,
   convenienceFeeNote,
@@ -67,7 +73,7 @@ export default function PriceBreakdown({
         )}
 
         <div className="price-line sub">
-          <span>Tickets ({seatLines?.length ?? 1})</span>
+          <span>Tickets ({ticketCount ?? seatLines?.length ?? 1})</span>
           <span className="val">{formatINR(ticketSubtotal)}</span>
         </div>
 
