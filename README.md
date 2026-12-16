@@ -53,15 +53,11 @@ Alternatively set `VITE_API_URL` at build time. Never ship a build with
 `VITE_API_URL` pointing at `http://localhost:...` — every visitor's browser
 would try to reach their own machine.
 
-### Accounts
+### Accounts & Authentication
 
-| Role   | Email                 | Password    |
-| ------ | --------------------- | ----------- |
-| Customer | `user@qwikticket.dev` | `user1234`  |
-| Owner    | `owner@qwikticket.dev`| `owner1234` |
-| Admin    | `ADMIN_EMAIL` (default `admin@qwikticket.dev`) | set via `ADMIN_PASSWORD` on first boot — no default |
+QwikTicket requires **real email verification (6-digit OTP)** or **Google OAuth 2.0 (`Continue with Google`)**. Disposable/fake domains are rejected.
 
-The sign-in page has one-click buttons that fill these in.
+Set `VITE_GOOGLE_CLIENT_ID` in `.env.local` (dev) or Vercel Environment Variables (prod), and deploy with [vercel.json](vercel.json) so SPA routes rewrite to `/index.html`.
 
 ## Project layout
 

@@ -8,6 +8,15 @@ export interface UserDto {
   email: string;
   phone?: string;
   role: Role;
+  emailVerified?: boolean;
+  authProvider?: string;
+  avatarUrl?: string;
+}
+
+export interface RegisterResponse {
+  pendingVerification: boolean;
+  email: string;
+  message: string;
 }
 
 export interface AuthResponse {

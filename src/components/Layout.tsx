@@ -363,7 +363,7 @@ export default function Layout() {
             <BrandMark height={22} />
             <span>QwikTicket — real-time seat booking, transparent pricing.</span>
           </Link>
-          <span className="faint">Prices in INR · GST itemised</span>
+          <span className="faint">© 2026 QwikTicket. All rights reserved.</span>
         </div>
       </footer>
     </>
